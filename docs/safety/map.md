@@ -60,7 +60,7 @@ flowchart LR
   end
 
   subgraph Amend["Safety API amendments on safety-hw"]
-    N43["🔨 #43 Sensors whose counts<br/>fall as the value rises"]:::open
+    N43["🔨 #43 Sensors whose counts<br/>fall as the value rises<br/>built, needs a Spin + SPOC"]:::wip
     N44["🔨 #44 Thresholds from the<br/>NVS calibration at boot"]:::blocked
   end
 
