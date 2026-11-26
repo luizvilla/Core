@@ -114,14 +114,11 @@ def allocate(model):
             entry['covered'] = True
             results[i] = entry
             continue
-        if linear and gain is not None and gain < 0:
-            # Counts fall as the value rises: the high bound would land below the low one, the comparator would
-            # need the opposite polarity and the watchdog window would come out inverted. Refuse rather than build it.
-            errors.append(f'{name}: negative gain ({gain}); the hardware paths assume the counts rise with the value. '
-                          f'Set protection = "software" on its safety-thresholds node, or support inverted sensors '
-                          f'in safety_allocation.py first.')
-            results[i] = entry
-            continue
+        # A sensor whose counts fall as the value rises (negative gain): the high value is the low count. The
+        # comparator then trips below its DAC code on the high bound, above it on the low bound.
+        falling = linear and gain is not None and gain < 0
+        if falling:
+            entry['inverted'] = True
         need = _bound_order(lim)
         soft = [x for x in ('high', 'low') if x not in need]
         for x in soft:
@@ -141,7 +138,7 @@ def allocate(model):
             used_flt[flt] = f'{name} {b} (COMP{comp})'
             entry['paths'][b] = {'kind': 'comparator', 'comp': comp, 'inpsel': COMP_INP[ch['mcu_pin']][1],
                                  'flt': flt, 'mcu_pin': ch['mcu_pin'], 'spin_pin': ch['spin_pin'],
-                                 'polarity': 'non-inverted' if b == 'high' else 'inverted',
+                                 'polarity': 'non-inverted' if (b == 'high') != falling else 'inverted',
                                  'dac_options': list(COMP_DACS[comp]), 'dac': dac,
                                  'dac_code': counts(lim.get(b), gain, offset) if linear else None}
             break
@@ -161,10 +158,12 @@ def allocate(model):
                     used_awd[key] = name
                     used_flt[flt] = f'{name} {"/".join(left)} ({ch["adc"].upper()} AWD{k})'
                     shift = 12 - AWD_BITS[k]
-                    hi, lo = counts(lim.get('high'), gain, offset), counts(lim.get('low'), gain, offset)
-                    # A bound without hardware protection leaves that side of the window open.
-                    c_hi = (hi >> shift) if 'high' in need and hi is not None else (ADC_MAX >> shift)
-                    c_lo = (lo >> shift) if 'low' in need and lo is not None else 0
+                    # The bound at the top of the window in counts: the high value, or the low one when the counts
+                    # fall as the value rises. A bound without hardware protection leaves its side open.
+                    top, bottom = ('low', 'high') if falling else ('high', 'low')
+                    hi, lo = counts(lim.get(top), gain, offset), counts(lim.get(bottom), gain, offset)
+                    c_hi = (hi >> shift) if top in need and hi is not None else (ADC_MAX >> shift)
+                    c_lo = (lo >> shift) if bottom in need and lo is not None else 0
                     for x in left:
                         entry['paths'][x] = {'kind': 'adc_watchdog', 'adc': ch['adc'], 'awd': k, 'eev': flt,
                                              'flt': flt, 'channel': ch['channel'], 'bits': AWD_BITS[k],
@@ -238,7 +237,8 @@ def markdown_table(shield, alloc):
             'Generated from the shield devicetree by the build (ADR 0009). Do not edit by hand.', '',
             '| Limit | Low | High | Low bound path | High bound path | Note |', '|---|---|---|---|---|---|']
     for l in alloc['limits']:
-        note = l['exception'] or ''
+        note = '; '.join(x for x in (l['exception'], 'counts fall as the value rises' if l.get('inverted') else None)
+                         if x)
         rows.append(f'| {l["sensor"]} | {l["low"]:g} | {l["high"]:g} | {path_text(l["paths"]["low"])} | '
                     f'{path_text(l["paths"]["high"])} | {note} |')
     rows += ['', '| Leg | Safe state |', '|---|---|']

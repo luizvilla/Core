@@ -287,6 +287,18 @@
    "harness": "tests/l0/safety_allocation/run.sh"
   },
   {
+   "id": "L0-ALC-16",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A sensor whose counts fall as the value rises gets hardware paths with its bounds swapped",
+   "criterion": "gain -0.00938, offset 19.73, limits \u00b17 A: comparator on the high bound, inverted, DAC 1357 (a); watchdog window 1357..2850 (b); on an 8-bit watchdog alone 84..178 (c); software protection still accepted (d); the protection table notes it (e)",
+   "conditions": "Synthetic boards, pure Python (test_allocation.py)",
+   "source": "ADR 0009 (amended 2026-11-26); owntech-foundation/Core-staging#17; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Refused negative gains from 2026-11-24 (#28); supported from 2026-11-26 (issue luizvilla/Core#43)",
+   "harness": "tests/l0/safety_allocation/run.sh"
+  },
+  {
    "id": "L0-CMP-00",
    "tab": "safety",
    "level": "L0",
