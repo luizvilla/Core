@@ -55,6 +55,7 @@ object_code() {
         safety_supervision) echo SUP-00 ;;
         safety_allocation) echo ALC-00 ;;
         safety_comparator) echo CMP-00 ;;
+        safety_inverted) echo INV-00 ;;
         safety_api) echo API-00 ;;
         safety_timing) echo TOV-00 ;;
         spoc_cal) echo CAL-01 ;;

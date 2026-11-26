@@ -59,11 +59,13 @@ def judge(ok):
 
 # ---------------------------------------------------------------- manifests
 
-def production_manifest(shield, out):
-    """Production allocation of the shield (tools/safety_check.py on an empty draft)."""
-    draft = os.path.join(out, 'empty_draft.overlay')
-    with open(draft, 'w') as fh:
-        fh.write('/* empty: the production shield as it is (L0-TRP-01) */\n')
+def production_manifest(shield, out, draft=None):
+    """Production allocation of the shield (tools/safety_check.py on an empty draft, or on the test board's own
+    draft overlay, e.g. the inverted I1_LOW of --board=inverted)."""
+    if draft is None:
+        draft = os.path.join(out, 'empty_draft.overlay')
+        with open(draft, 'w') as fh:
+            fh.write('/* empty: the production shield as it is (L0-TRP-01) */\n')
     path = os.path.join(out, 'production_manifest.json')
     r = subprocess.run([sys.executable, os.path.join(REPO, 'tools', 'safety_check.py'), draft, '--base', shield,
                         '--json', path], cwd=REPO, capture_output=True, text=True)
@@ -123,17 +125,24 @@ def sensor_pin(man, sensor, path):
     return chans[0]['mcu_pin']
 
 
+def rises(lim, bound):
+    """True when crossing this bound means the pin voltage rising: the high bound of a sensor whose counts rise
+    with the value, or the low bound of one whose counts fall as the value rises (negative gain, #43)."""
+    return (bound == 'high') == ((lim.get('gain') or 0.0) >= 0.0)
+
+
 def threshold_mv(lim, bound, path, vref):
     """Pin voltage at which the path trips, from the manifest's counts (12-bit scale of the CUT's VREFBUF)."""
     lsb = vref / 4096.0
     kind = path['kind']
+    up = rises(lim, bound)
     if kind == 'comparator':
         return path['dac_code'] * lsb
     if kind == 'adc_watchdog':
-        c = path['counts_high'] if bound == 'high' else path['counts_low']
+        c = path['counts_high'] if up else path['counts_low']
         if path['bits'] == 8:   # the watchdog compares raw >> 4: trips at raw >= (HT + 1) * 16 or raw < LT * 16
-            return ((c + 1) * 16 if bound == 'high' else c * 16) * lsb
-        return (c + 0.5 if bound == 'high' else c - 0.5) * lsb
+            return ((c + 1) * 16 if up else c * 16) * lsb
+        return (c + 0.5 if up else c - 0.5) * lsb
     raw = (lim[bound] - lim['offset']) / lim['gain']   # software: value = raw * gain + offset
     return raw * lsb
 
@@ -158,8 +167,9 @@ def cases_from(man, vref):
                 continue
             pin = sensor_pin(man, lim['sensor'], path)
             lsb = vref / 4096.0
-            window_mv = abs(lim['high'] - lim['low']) / lim['gain'] * lsb    # the sensor's limits, in pin mV
+            window_mv = abs((lim['high'] - lim['low']) / lim['gain']) * lsb    # the sensor's limits, in pin mV
             out.append({'sensor': lim['sensor'], 'bound': bound, 'kind': path['kind'], 'path': path, 'pin': pin,
+                        'rises': rises(lim, bound),
                         'limit': lim[bound], 'threshold_mV': threshold_mv(lim, bound, path, vref),
                         'start_offset_mV': min(START_MV, 0.4 * window_mv),
                         'holds': [h for h in held if h != lim['sensor']]})
@@ -328,9 +338,8 @@ class Bench:
 
 
 def run_case(b, c):
-    high = c['bound'] == 'high'
     thr = c['threshold_mV']
-    sign = 1 if high else -1
+    sign = 1 if c['rises'] else -1   # the pin voltage moves this way to cross the bound
     start = min(max(thr - sign * c['start_offset_mV'], 20.0), b.vref - 20.0)   # inside both bounds of a narrow window
     stop = min(max(thr + sign * BEYOND_MV, 0.0), b.vref)
     res = dict(c, start_mV=start, routes=b.route(c['pin'], c['holds']))
@@ -391,12 +400,16 @@ def main():
     ap.add_argument('--env', default='SAFETY_L0_TWIST')
     ap.add_argument('--shield', default='twist:1_4_2')
     ap.add_argument('--no-flash', action='store_true', help='the CUT already runs the test build')
+    ap.add_argument('--draft', help='overlay the production reference is built with (the test board\'s own '
+                                    'devicetree change, e.g. tests/firmware/safety_l0_inverted/inverted_draft.overlay)')
+    ap.add_argument('--board-id', help='board name in the result IDs (default: the shield name)')
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     global BOARD
-    BOARD = args.shield.split(':')[0]
+    BOARD = args.board_id or args.shield.split(':')[0]
 
-    prod = production_manifest(args.shield, args.out)
+    prod = production_manifest(args.shield, args.out,
+                               os.path.join(REPO, args.draft) if args.draft else None)
     man = build_and_flash(args.env, args.out, flash=not args.no_flash)
     reset_cut()   # a fresh boot: the arming self-tests run once, at the first data start, with the pins held
     time.sleep(5)
