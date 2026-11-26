@@ -36,6 +36,9 @@ AWD_FLT = {('adc1', 1): 1, ('adc1', 2): 2, ('adc1', 3): 3, ('adc2', 1): 4, ('adc
 # AWD1 compares 12 bits on one channel; AWD2/AWD3 compare the 8 most significant bits (RM0440 §21.4.28)
 AWD_BITS = {1: 12, 2: 8, 3: 8}
 ADC_MAX = 4095
+# A watchdog that backs up a comparator bound sits this many counts (1 % of full scale) beyond the comparator's code,
+# so the comparator acts first. At the same count, the ADC (a few mV off) won the race on falling ramps (#43).
+BACKUP_MARGIN = 41
 
 
 def counts(value, gain, offset):
@@ -162,6 +165,12 @@ def allocate(model):
                     # fall as the value rises. A bound without hardware protection leaves its side open.
                     top, bottom = ('low', 'high') if falling else ('high', 'low')
                     hi, lo = counts(lim.get(top), gain, offset), counts(lim.get(bottom), gain, offset)
+                    def backup(x):
+                        return BACKUP_MARGIN if (entry['paths'][x] or {}).get('kind') == 'comparator' else 0
+                    if hi is not None:
+                        hi = min(ADC_MAX, hi + backup(top))
+                    if lo is not None:
+                        lo = max(0, lo - backup(bottom))
                     c_hi = (hi >> shift) if top in need and hi is not None else (ADC_MAX >> shift)
                     c_lo = (lo >> shift) if bottom in need and lo is not None else 0
                     for x in left:

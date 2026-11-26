@@ -26,6 +26,7 @@ CASES = [('CLEAR', 0), ('CONFIG', 1), ('TRIP_LOW', 2), ('TIGHTEN', 3)]
 #   low -7 A  -> (10 + 7) / 0.005 = 3400 counts      high 11 A -> (10 - 11) / 0.005 = -200, clamped to 0
 #   tighten low to -5 A -> 3000 counts (accepted); then -6 A -> 3200 counts (looser, refused)
 DAC_LOW = 3400
+BACKUP_TOP = 3441   # the watchdog backs up the 3400 comparator 41 counts looser (#43)
 DAC_TIGHT = 3000
 
 
@@ -46,9 +47,9 @@ def manifest_checks(man):
             f'comparator COMP1, non-inverted, DAC {DAC_LOW}',
             f"{lo.get('kind')} COMP{lo.get('comp')}, {lo.get('polarity')}, DAC {lo.get('dac_code')}")
     th.line('L0-INV-01.b', th.judge(hi.get('kind') == 'adc_watchdog'
-                                    and (hi.get('counts_low'), hi.get('counts_high')) == (0, DAC_LOW)),
-            'High bound (11 A) on an ADC watchdog: window 0..3400 (11 A clamps to 0, -7 A at the top)',
-            'adc_watchdog, window 0..3400', f"{hi.get('kind')}, window {hi.get('counts_low')}..{hi.get('counts_high')}")
+                                    and (hi.get('counts_low'), hi.get('counts_high')) == (0, BACKUP_TOP)),
+            'High bound (11 A) on an ADC watchdog: window 0..3441 (11 A clamps to 0; at the top it backs up the -7 A comparator, 41 counts looser)',
+            'adc_watchdog, window 0..3441', f"{hi.get('kind')}, window {hi.get('counts_low')}..{hi.get('counts_high')}")
     th.line('L0-INV-01.c', th.judge(lim.get('inverted') is True), 'The manifest marks I1_LOW inverted',
             'inverted', str(lim.get('inverted')))
 

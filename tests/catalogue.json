@@ -887,7 +887,7 @@
    "tab": "safety",
    "level": "L0",
    "title": "The build swaps the bounds of a sensor whose counts fall as the value rises",
-   "criterion": "from the SAFETY_INV protection manifest: low bound (-7 A) on COMP1, non-inverted, DAC 3400 (a); high bound (11 A) on an ADC watchdog, window 0..3400 (b); I1_LOW marked inverted (c)",
+   "criterion": "from the SAFETY_INV protection manifest: low bound (-7 A) on COMP1, non-inverted, DAC 3400 (a); high bound (11 A) on an ADC watchdog, window 0..3441 (b; backs up the comparator 41 counts looser); I1_LOW marked inverted (c)",
    "conditions": "Bare Spin, env SAFETY_INV: Twist 1.4.1 devicetree + tests/firmware/safety_inverted/app.overlay (I1_LOW at gain -0.005, offset +10, comparator-bound low)",
    "source": "ADR 0009 (amended 2026-11-26); issue luizvilla/Core#43; `zephyr/modules/owntech_safety_api/zephyr/src/safety_trips.c`",
    "status": "implemented",

@@ -43,9 +43,11 @@ def main():
          "('adc_watchdog', 'comparator')", str(kinds(a, 'I1')))
     line('L0-ALC-01.b', hi['comp'] == 1 and hi['flt'] == 4 and lo['flt'] == 1, 'PA1: COMP1 -> FLT4, ADC1 AWD1 -> FLT1',
          'COMP1/FLT4, AWD FLT1', f"COMP{hi['comp']}/FLT{hi['flt']}, AWD FLT{lo['flt']}")
-    line('L0-ALC-01.c', hi['dac_code'] == exp_counts and lo['counts_high'] == exp_counts,
-         'Comparator DAC code and watchdog counts from the sensor gain and offset', str(exp_counts),
-         f"DAC {hi['dac_code']}, AWD {lo['counts_high']}")
+    # The watchdog also backs up the comparator bound, 41 counts (1 % of full scale) looser so the comparator acts
+    # first (#43: on a falling ramp the ADC, reading a few mV low, won the race at the same count).
+    line('L0-ALC-01.c', hi['dac_code'] == exp_counts and lo['counts_high'] == exp_counts + 41,
+         'Comparator DAC code from the sensor gain and offset; the backup watchdog 41 counts beyond it',
+         f'DAC {exp_counts}, AWD {exp_counts + 41}', f"DAC {hi['dac_code']}, AWD {lo['counts_high']}")
 
     # 02 COMP3 serves PA0 or PC1, never both
     a = allocate({'sensors': {'I2': sensor(25, 'PC1', (('adc1', 7),)), 'V1': sensor(29, 'PA0', (('adc1', 1),))},
@@ -151,10 +153,10 @@ def main():
          'Negative gain on PA1: comparator on the high bound, inverted, DAC code of +7 A', 'comparator, inverted, 1357',
          f"{a['errors'][:1] or ''}{hi.get('kind')}, {hi.get('polarity')}, {hi.get('dac_code')}")
     lo = a['limits'][0]['paths']['low'] or {}
-    line('L0-ALC-16.b', lo.get('kind') == 'adc_watchdog' and (lo.get('counts_low'), lo.get('counts_high')) == (1357, 2850),
-         'Negative gain: the watchdog on the low bound has +7 A at the bottom of its window and -7 A at the top '
-         '(as ALC-01, the window also backs up the comparator bound)',
-         'window 1357..2850', f"{lo.get('kind')}, window {lo.get('counts_low')}..{lo.get('counts_high')}")
+    line('L0-ALC-16.b', lo.get('kind') == 'adc_watchdog' and (lo.get('counts_low'), lo.get('counts_high')) == (1316, 2850),
+         'Negative gain: the watchdog on the low bound has -7 A at the top of its window; at the bottom it backs up '
+         'the comparator bound (+7 A, 1357) 41 counts looser',
+         'window 1316..2850', f"{lo.get('kind')}, window {lo.get('counts_low')}..{lo.get('counts_high')}")
     # Both bounds on one 8-bit watchdog (PC3: no comparator; ADC2 AWD3): 1357 >> 4 = 84, 2850 >> 4 = 178.
     c = allocate({'sensors': {'IH': sensor(27, 'PC3', (('adc2', 9),), gain=-0.00938, offset=19.73)},
                   'limits': [limit('IH')]})
