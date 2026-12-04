@@ -1,0 +1,27 @@
+{
+  "_doc": "Every test of this Core, defined once (tests/common/catalogue.py). Tab, criterion, conditions, source and status per test; results come only from campaigns under tests/out/.",
+  "version": "core3-1",
+  "tabs": [
+    {
+      "id": "plumbing",
+      "title": "Plumbing",
+      "question": "Does the test chain itself work: build with the check helper, report result lines, write the record, the review page and the control center?",
+      "notes": ["Run with `tests/run_all.sh --l0`. No hardware needed."]
+    }
+  ],
+  "tests": [
+    {
+      "id": "L0-SMK-01",
+      "tab": "plumbing",
+      "level": "L0",
+      "title": "A host test built with check.h reports its verdicts through the campaign chain",
+      "criterion": ".a a boolean check passes; .b a value within tolerance passes; .c a value within a range passes",
+      "conditions": "Host only: g++ with -fsanitize=undefined, no firmware, no board",
+      "source": "`tests/l0/smoke/test_smoke.cpp`",
+      "status": "implemented",
+      "status_note": "Plumbing check, ported from Core2 2026-12-04",
+      "harness": "tests/run_all.sh --l0"
+    }
+  ],
+  "retired": {}
+}

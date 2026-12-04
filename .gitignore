@@ -5,3 +5,6 @@
 .vscode/settings.json
 old
 src/Data_records/*
+# Test campaigns (results and the control center), Python caches
+tests/out/
+__pycache__/
