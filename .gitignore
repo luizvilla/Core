@@ -8,3 +8,7 @@ src/Data_records/*
 # Test campaigns (results and the control center), Python caches
 tests/out/
 __pycache__/
+*venv*
+
+# Local files that never go to git (meeting material, personal notes)
+local/
