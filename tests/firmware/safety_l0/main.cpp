@@ -27,6 +27,8 @@
  *            xStat; rN rMean_x16 rMin rMax                               its statistics since xStat, once per task period
  *   /AdcJ    wAdc wChannel wSmp wPre wN, xRead; rRc rMean_x16 rMin rMax rVrefintCal
  *            injected conversions with a chosen sampling time, before data acquisition (ADC offset probe)
+ *   /Nvs     wAdc wChannel wGain wOffset, xStore xErase; rRc          a linear calibration in NVS (data acquisition's
+ *            store path; luizvilla/Core#44); wIndex; rDac rCmpCount   current DAC code of comparator trip wIndex
  *   /Fault   wCase wIndex, xInject; rRc rDone rWritten rDetected rDetect_us rLastCase rReason rPc rTask
  *            rKernelGap_us (longest gap between kernel heartbeats since boot)
  *            software fault injection (cases below); the case that ended in a reset is kept in TAMP BKP29
@@ -885,6 +887,34 @@ static void cal_cb(enum thingset_callback_reason reason)
 	}
 }
 
+/* /Nvs: a sensor calibration in NVS, written by data acquisition's own store path (luizvilla/Core#44). The Safety
+ * API reads it at the next boot; a calibration written while armed must not move the thresholds. */
+void data_conversion_set_conversion_parameters_linear(uint8_t adc_num, uint8_t channel_num, float32_t gain,
+						       float32_t offset);
+int8_t data_conversion_store_channel_parameters_in_nvs(uint8_t adc_num, uint8_t channel_num);
+#include "nvs_storage.h"
+static uint8_t nvs_adc, nvs_channel, nvs_index;
+static float nvs_gain, nvs_offset;
+static bool nvs_store, nvs_erase;
+static int8_t nvs_rc;
+static int32_t nvs_dac;
+static uint8_t nvs_cmp_count;
+
+static void nvs_cb(enum thingset_callback_reason reason)
+{
+	if (reason == THINGSET_CALLBACK_PRE_READ) {
+		nvs_cmp_count = (uint8_t)safety_trips_count();
+		nvs_dac = safety_trips_dac_code(nvs_index);
+	} else if (reason == THINGSET_CALLBACK_POST_WRITE && nvs_store) {
+		nvs_store = false;
+		data_conversion_set_conversion_parameters_linear(nvs_adc, nvs_channel, nvs_gain, nvs_offset);
+		nvs_rc = data_conversion_store_channel_parameters_in_nvs(nvs_adc, nvs_channel);
+	} else if (reason == THINGSET_CALLBACK_POST_WRITE && nvs_erase) {
+		nvs_erase = false;
+		nvs_rc = nvs_storage_delete_data(ADC_CALIBRATION | (nvs_adc & 0x0F) << 4 | (nvs_channel & 0x0F));
+	}
+}
+
 #define ID_SAFETY 0x90
 #define ID_PWM    0x91
 #define ID_INJ    0x92
@@ -893,6 +923,7 @@ static void cal_cb(enum thingset_callback_reason reason)
 #define ID_SW     0x95
 #define ID_ADC    0x96
 #define ID_ADCJ   0x97
+#define ID_NVS    0x98
 
 THINGSET_ADD_GROUP(TS_ID_ROOT, ID_SAFETY, "Safety", &safety_cb);
 THINGSET_ADD_ITEM_BOOL(ID_SAFETY, 0x9001, "rArmed", &safety_armed, THINGSET_ANY_R, 0);
@@ -957,6 +988,17 @@ THINGSET_ADD_ITEM_BOOL(ID_SW, 0x9502, "xApply", &sw_apply, THINGSET_ANY_RW, 0);
 THINGSET_ADD_ITEM_STRING(ID_SW, 0x9503, "rWatched", sw_watched, sizeof(sw_watched), THINGSET_ANY_R, 0);
 THINGSET_ADD_ITEM_INT8(ID_SW, 0x9504, "rRc", &sw_rc, THINGSET_ANY_R, 0);
 
+THINGSET_ADD_GROUP(TS_ID_ROOT, ID_NVS, "Nvs", &nvs_cb);
+THINGSET_ADD_ITEM_UINT8(ID_NVS, 0x9801, "wAdc", &nvs_adc, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_UINT8(ID_NVS, 0x9802, "wChannel", &nvs_channel, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_FLOAT(ID_NVS, 0x9803, "wGain", &nvs_gain, 7, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_FLOAT(ID_NVS, 0x9804, "wOffset", &nvs_offset, 5, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_BOOL(ID_NVS, 0x9805, "xStore", &nvs_store, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_BOOL(ID_NVS, 0x9806, "xErase", &nvs_erase, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_INT8(ID_NVS, 0x9807, "rRc", &nvs_rc, THINGSET_ANY_R, 0);
+THINGSET_ADD_ITEM_UINT8(ID_NVS, 0x9808, "wIndex", &nvs_index, THINGSET_ANY_RW, 0);
+THINGSET_ADD_ITEM_INT32(ID_NVS, 0x9809, "rDac", &nvs_dac, THINGSET_ANY_R, 0);
+THINGSET_ADD_ITEM_UINT8(ID_NVS, 0x980A, "rCmpCount", &nvs_cmp_count, THINGSET_ANY_R, 0);
 THINGSET_ADD_GROUP(TS_ID_ROOT, ID_ADC, "Adc", &adc_cb);
 THINGSET_ADD_ITEM_UINT8(ID_ADC, 0x9601, "wAdc", &adc_num, THINGSET_ANY_RW, 0);
 THINGSET_ADD_ITEM_UINT8(ID_ADC, 0x9602, "wChannel", &adc_channel, THINGSET_ANY_RW, 0);

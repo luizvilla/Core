@@ -52,6 +52,7 @@ Copy the closest shield in `zephyr/boards/shields/` and declare, in addition to 
 - **the safe outputs**, each with its safe level, plus `reset-state-safe;` once you have checked the pull resistor on the schematic.
 - **`hardware-bounds`** where the default is wrong: both bounds of a current and only the high bound of other quantities need hardware by default (a low voltage limit would stop a boost from starting).
 - **`default-adc`** on every sensor: an ADC watchdog can only watch the ADC data acquisition converts the sensor on.
+- **`default-gain` and `default-offset`** close to the production boards: they are the reference for every calibration. At boot, an NVS calibration replaces them for the limits too, but one more than 25 % away (or with the other sign) blocks arming. A sensor whose counts fall as the value rises has a negative gain; the build swaps its bounds.
 - **an explicit exception** for any limit that has no hardware path. The build refuses to compile a required protection with no path, unless the exception says so.
 
 Then build. The build stops with one `ERROR:` line per limit that has no hardware path and no exception, saying how to fix it, and warns for safe outputs not declared safe at reset. It writes the **protection manifest** (`.pio/build/<env>/zephyr/safety/protection-manifest.json`) and the boot line (`safety: <shield>: <limit> <low path>-/<high path>+ ...`).
@@ -80,4 +81,5 @@ The bench sheet and the criteria are generated from it and from the manifest. Ru
 - [ ] Shield devicetree: limits, safe states, safe outputs with `reset-state-safe;`, exceptions stated
 - [ ] Build passes for the new shield; protection table reviewed
 - [ ] L0 on the SPOC bench passes; the board shows in the control center
+- [ ] If production boards store a calibration: every board's gain within 25 % of the devicetree, same sign
 - [ ] Bench file written; L2 cases pass from low voltage up

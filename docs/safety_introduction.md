@@ -18,6 +18,11 @@ The shield's devicetree declares the **limits** of each sensor: the board's abso
 
 The comparator and ADC-watchdog paths act on the PWM in hardware, even if the CPU stops. The build prints the path given to each limit. Each board's table is in `docs/safety/boards/`.
 
+**The limits follow the board's calibration.** The build turns each limit into ADC counts with the devicetree's gain and offset. At boot, before arming, the Safety API reads each protected sensor's calibration in NVS (the one `storeParametersInMemory()` writes, for the sensor's default ADC). If there is one, the limits are converted again with it, so a trip comes at the same physical value as the reading. The boot prints one line per path, for example `safety: I1_LOW limits from NVS (ADC1 ch2), gain 0.005500: COMP1 high DAC 3091 (devicetree 3400)`.
+
+- A calibration whose gain has the other sign than the devicetree's, or is more than 25 % away from it, is taken as corrupt: the Safety API refuses to arm and the PWM stays off. In development mode it prints a warning and uses the devicetree.
+- A calibration that your code sets or stores while the PWM runs takes effect at the **next boot**. The Safety API prints a warning once.
+
 Your code does not need any safety call. To make a limit stricter, use:
 
 ```cpp

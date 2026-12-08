@@ -133,9 +133,11 @@ def comparator_table(alloc):
             rows.append(f'    {{ "{l["sensor"]}", {"1" if bound == "high" else "0"}, {p["comp"]}, {p["inpsel"]}, '
                         f'{p["flt"]}, {1 if p["polarity"] == "inverted" else 0}, {dac[3:]}, {ch}, '
                         f'{p["dac_code"] if p["dac_code"] is not None else 0}, \'{port}\', {pin}, {inmsel}, '
-                        f'{float(l.get("gain") or 0.0)!r}f, {float(l.get("offset") or 0.0)!r}f }}, \\')
+                        f'{float(l.get("gain") or 0.0)!r}f, {float(l.get("offset") or 0.0)!r}f, '
+                        f'{l.get("nvs_adc", 0)}, {l.get("nvs_channel", 0)} }}, \\')
     return ('/* sensor, high bound?, comparator, INPSEL, FLT, inverted, DAC n, DAC channel, DAC code, port, pin,\n'
-            ' * INMSEL, sensor gain, sensor offset (value = counts * gain + offset) */\n'
+            ' * INMSEL, sensor gain, sensor offset (value = counts * gain + offset), ADC and channel of its NVS\n'
+            ' * calibration (0: none) */\n'
             f'#define SAFETY_COMPARATOR_TRIPS {len(rows)}\n'
             '#define SAFETY_COMPARATOR_TABLE \\\n' + '\n'.join(rows) + '\n\n')
 
@@ -155,10 +157,12 @@ def watchdog_table(alloc):
                 0.25 * max(abs(l['high'] or 0.0), abs(l['low'] or 0.0))
             rows.append(f'    {{ "{l["sensor"]}", {p["adc"][-1]}, {p["awd"]}, {p["channel"]}, {p["flt"]}, '
                         f'{p["counts_low"]}, {p["counts_high"]}, {float(l.get("gain") or 0.0)!r}f, '
-                        f'{float(l.get("offset") or 0.0)!r}f, {float(band)!r}f, {1 if current else 0} }}, \\')
+                        f'{float(l.get("offset") or 0.0)!r}f, {float(band)!r}f, {1 if current else 0}, '
+                        f'{l.get("nvs_adc", 0)}, {l.get("nvs_channel", 0)} }}, \\')
     return ('/* sensor, ADC n, watchdog k, channel, FLT (= EEV), window low, window high (12 bits for AWD1, 8 for\n'
             ' * AWD2/AWD3; a side without hardware protection is open: 0 or full scale), sensor gain, offset, idle\n'
-            ' * band (current sensors: largest reading allowed at idle), current? */\n'
+            ' * band (current sensors: largest reading allowed at idle), current?, ADC and channel of its NVS\n'
+            ' * calibration (0: none) */\n'
             f'#define SAFETY_WATCHDOG_TRIPS {len(rows)}\n'
             '#define SAFETY_WATCHDOG_TABLE \\\n' + '\n'.join(rows) + '\n\n')
 
@@ -237,6 +241,11 @@ def main():
     for l in alloc['limits']:   # sensor scaling and idle band, for the firmware's checks
         sn = model['sensors'].get(l['sensor'], {})
         l['gain'], l['offset'] = sn.get('gain'), sn.get('offset')
+        # The NVS calibration of a sensor is stored per (ADC, channel): the firmware reads the one of the sensor's
+        # default ADC at boot (ADR 0009, thresholds follow the board's calibration).
+        key = next((c for c in sn.get('channels', []) if c['adc'] == sn.get('default_adc')), None)
+        if key and sn.get('conv', 'LINEAR') == 'LINEAR' and key.get('channel') is not None:
+            l['nvs_adc'], l['nvs_channel'] = int(key['adc'][-1]), int(key['channel'])
         l['idle_band'] = by_sensor.get(l['sensor'], {}).get('idle_band')
     mode = safety_mode(edt)
     os.makedirs(a.out_dir, exist_ok=True)
