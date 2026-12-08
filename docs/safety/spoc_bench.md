@@ -565,7 +565,7 @@ Commits `b4ae382a` (overlays, allocator) and `d18e8bdb` (flash CRC, runner).
 - `ownverter_v1_1_0.overlay`: the calibration means above. I1–I3's ±7 A limits move from counts 600/3400 (about ±13 A real on v1.1 boards) to 1353/2825; 0 A is at 2089 counts.
 - `ownverter_v0_9_0`, `v1_0_0`: I3_LOW takes I1/I2's 0.005 / −10.
 
-**Allocator.** `safety_allocation.py` assumed counts rise with the value. A negative gain (v1.1 I_HIGH) would swap the bounds, give the comparator the wrong polarity and invert the watchdog window. A hardware-protected limit on a negative-gain sensor is now a build error; L0-ALC-16 checks it. No Ownverter limit is on I_HIGH. Supporting such sensors (swap the bounds, invert the comparator, from the gain's sign) is left for when a board needs it.
+**Allocator.** `safety_allocation.py` assumed counts rise with the value. A negative gain (v1.1 I_HIGH) would swap the bounds, give the comparator the wrong polarity and invert the watchdog window. A hardware-protected limit on a negative-gain sensor was made a build error on 2026-11-24. Since 2026-11-26 (#43, after Core-staging#17 chose +I for I_HIGH) such sensors are supported: the allocator swaps the bounds, inverts the comparator and swaps the watchdog window, from the gain's sign; L0-ALC-16 checks it. No Ownverter limit is on I_HIGH: PC3 has no comparator and all six fault inputs are taken.
 
 L0-ALC campaign `2026-11-24_3fcff75-dirty_110036_BYrXdw`: all PASS, every shield builds; the committed protection tables are unchanged (they list paths, not counts).
 
