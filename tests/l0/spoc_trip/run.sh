@@ -19,9 +19,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 run=${CORE_TARGET:-0}
 board=twist
+nvs=
 for arg in "$@"; do
     case "$arg" in
         --run) run=1 ;;
+        --nvs) nvs=--nvs ;;
         --board=*) board=${arg#--board=} ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -57,4 +59,4 @@ if ! SPOC_ROLES=mux bash "$repo/tests/common/spoc_preflight.sh" || ! bash "$repo
     blocked "preflight failed, see the MISSING lines above"
     exit 0
 fi
-"$py" "$here/run.py" --out "$CORE_TEST_OUT/l0_trip_$board" --env $env --shield $shield
+"$py" "$here/run.py" --out "$CORE_TEST_OUT/l0_trip_$board${nvs:+_nvs}" --env $env --shield $shield $nvs

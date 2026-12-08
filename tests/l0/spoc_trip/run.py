@@ -383,6 +383,128 @@ def verdict(c):
     return judge(all(checks)), measured
 
 
+# ---------------------------------------------------------------- NVS calibration (luizvilla/Core#44)
+
+NVS_GAIN_FACTOR = 1.1        # the calibration the case writes: gain x1.1, same offset
+
+
+def remap(code, g0, o0, g1, o1):
+    """The firmware's count mapping (safety_trips.c, cal_remap): value with the devicetree scaling, counts with NVS."""
+    if code in (0, 4095) or (g0 == g1 and o0 == o1):
+        return code
+    return min(max(int(((code * g0 + o0) - o1) / g1 + 0.5), 1), 4094)
+
+
+def nvs_case(man):
+    """The first comparator high-limit trip of the manifest, with its NVS key (ADC, channel of the default ADC)."""
+    for lim in man['limits']:
+        p = lim['paths']['high']
+        if p.get('kind') == 'comparator':
+            s = man['model']['sensors'][lim['sensor']]
+            key = next(c for c in s['channels'] if c['adc'] == s['default_adc'])
+            return lim, p, int(key['adc'][-1]), int(key['channel'])
+    return None
+
+
+def run_nvs(args, man):
+    """L0-TRP-04..07: thresholds follow the NVS calibration read at boot (ADR 0009, amended 2026-11-26)."""
+    found = nvs_case(man)
+    if found is None:
+        for n in ('04', '05', '06', '07'):
+            line(f'L0-TRP-{n}.{BOARD}', 'BLOCKED', 'Thresholds from the NVS calibration', 'a comparator high limit',
+                 'the manifest has no comparator high limit')
+        return 0
+    lim, path, adc, ch = found
+    sensor, g0, o0, dt_code = lim['sensor'], lim['gain'], lim['offset'], path['dac_code']
+    g1 = g0 * NVS_GAIN_FACTOR
+    nvs_code = remap(dt_code, g0, o0, g1, o0)
+    idx = next(i for i, l in enumerate(x for x in man['limits'] for bd in ('high', 'low')
+                                       if x['paths'][bd].get('kind') == 'comparator')
+               if l['sensor'] == sensor)   # comparator trips in table order: limits, then high before low
+    held = held_sensors(man)
+    key = f'ADC{adc} ch{ch}'
+    results = {}
+
+    def boot(b):
+        """Reset, reopen the bench, arm once with the held pins. @return (bench, armed, why)."""
+        if b is not None:
+            b.close()
+        reset_cut()
+        time.sleep(5)
+        b = Bench(man)
+        b.vref = float(b.group('Inj')['rVref_mV'])
+        ok, why = b.first_arming(held)
+        return b, ok, why
+
+    def store(b, gain, offset):
+        b.cut_set('Nvs', wAdc=adc, wChannel=ch, wGain=gain, wOffset=offset, xStore=True)
+        return int(b.group('Nvs')['rRc'])
+
+    def erase(b):
+        b.cut_set('Nvs', wAdc=adc, wChannel=ch, xErase=True)
+        return int(b.group('Nvs')['rRc'])
+
+    def dac(b):
+        b.cut_set('Nvs', wIndex=idx)
+        return int(b.group('Nvs')['rDac'])
+
+    b = None
+    try:
+        b, ok, why = boot(None)
+        erase(b)                                   # start from a board without this calibration
+        b, ok, why = boot(b)
+        base = dac(b)
+        rc = store(b, g1, o0)
+        b, ok, why = boot(b)
+        now = dac(b)
+        line(f'L0-TRP-04.{BOARD}.a', judge(ok and base == dt_code and rc == 0 and abs(now - nvs_code) <= 1),
+             f'{sensor} high limit {lim["high"]:g}: NVS calibration {key} gain x{NVS_GAIN_FACTOR:g} written, reboot',
+             f'armed; comparator DAC {dt_code} without NVS, {nvs_code} ±1 with it',
+             f'store rc {rc}; DAC {base} without, {now} with; {"armed" if ok else why}')
+        thr = nvs_code * b.vref / 4096.0
+        c = {'sensor': sensor, 'bound': 'high', 'kind': 'comparator', 'path': dict(path, dac_code=nvs_code),
+             'pin': path['mcu_pin'], 'limit': lim['high'], 'threshold_mV': thr, 'start_offset_mV': START_MV,
+             'holds': [h for h in held if h != sensor]}
+        if ok:
+            b.route(c['pin'], c['holds'])
+            r = run_case(b, c)
+            v, measured = verdict(r)
+        else:
+            v, measured = 'FAIL', f'not armed: {why}'
+        line(f'L0-TRP-04.{BOARD}.b', v, f'{sensor} high limit with the NVS calibration, COMP{path["comp"]} -> '
+             f'FLT{path["flt"]}', f'trip within ±{TOL_MV:g} mV of {thr:.1f} mV (devicetree: '
+             f'{dt_code * b.vref / 4096.0:.1f} mV)', measured)
+        results['nvs'] = dict(c, verdict=v, measured=measured)
+
+        # Run time: a calibration written while armed waits for the next boot.
+        rc = store(b, g0, o0)
+        later = dac(b)
+        line(f'L0-TRP-06.{BOARD}', judge(rc == 0 and later == now),
+             f'{sensor}: calibration {key} changed back while armed', f'comparator DAC stays {now} until the reboot',
+             f'store rc {rc}; DAC {later}')
+
+        # A calibration with the other sign refuses arming.
+        rc = store(b, -g0, -o0)
+        b, ok, why = boot(b)
+        st = b.safety()
+        line(f'L0-TRP-05.{BOARD}', judge(rc == 0 and not ok and not st['rArmed'] and st['rOutputs'] == 0),
+             f'{sensor}: NVS calibration {key} with the other sign (gain {-g0:g}), reboot',
+             'arming refused, outputs off', f'store rc {rc}; {"armed" if ok else "refused: " + why}; '
+             f'outputs 0x{st["rOutputs"]:x}')
+    finally:
+        if b is not None:
+            rc = erase(b)                          # the CUT keeps no test calibration
+            b, ok, why = boot(b)
+            back = dac(b)
+            line(f'L0-TRP-07.{BOARD}', judge(rc == 0 and ok and back == dt_code),
+                 f'{sensor}: calibration {key} erased, reboot', f'armed, comparator DAC back to {dt_code}',
+                 f'erase rc {rc}; DAC {back}; {"armed" if ok else why}')
+            b.close()
+    with open(os.path.join(args.out, 'report_nvs.json'), 'w') as fh:
+        json.dump(results, fh, indent=1)
+    return 0
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -391,6 +513,7 @@ def main():
     ap.add_argument('--env', default='SAFETY_L0_TWIST')
     ap.add_argument('--shield', default='twist:1_4_2')
     ap.add_argument('--no-flash', action='store_true', help='the CUT already runs the test build')
+    ap.add_argument('--nvs', action='store_true', help='only the NVS calibration cases L0-TRP-04..07 (#44)')
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     global BOARD
@@ -402,6 +525,8 @@ def main():
     time.sleep(5)
     with open(os.path.join(args.out, 'test_manifest.json'), 'w') as fh:
         json.dump(man, fh, indent=1)
+    if args.nvs:
+        return run_nvs(args, man)
     diffs = manifest_diff(prod, man)
     reserved = man['model'].get('reserved', {}).get('dacs', [])
     line(f'L0-TRP-01.{BOARD}.a', judge(not diffs and reserved == ['DAC2_CH1']),
