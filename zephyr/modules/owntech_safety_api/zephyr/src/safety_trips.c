@@ -396,6 +396,36 @@ static void cal_print(const char *sensor, int src, uint8_t adc, uint8_t ch, floa
 	}
 }
 
+/* Data acquisition's hook (data_conversion.cpp): an application set a channel's conversion parameters. Once
+ * armed, a protected sensor's limits keep the boot calibration: say so, once per boot. */
+void data_conversion_parameters_changed(uint8_t adc, uint8_t channel)
+{
+	static bool warned;
+	const char *sensor = NULL;
+	if (!armed || warned) {
+		return;
+	}
+#if SAFETY_WATCHDOG_TRIPS > 0
+	for (size_t i = 0; i < SAFETY_WATCHDOG_TRIPS && sensor == NULL; i++) {
+		if (awds[i].nvs_adc == adc && awds[i].nvs_channel == channel) {
+			sensor = awds[i].sensor;
+		}
+	}
+#endif
+#if SAFETY_COMPARATOR_TRIPS > 0
+	for (size_t i = 0; i < SAFETY_COMPARATOR_TRIPS && sensor == NULL; i++) {
+		if (trips[i].nvs_adc == adc && trips[i].nvs_channel == channel) {
+			sensor = trips[i].sensor;
+		}
+	}
+#endif
+	if (sensor != NULL) {
+		warned = true;
+		printk("safety: WARNING: the calibration of %s (ADC%u ch%u) changed while its limits are armed: they keep "
+		       "the boot calibration until the next boot (ADR 0009)\n", sensor, adc, channel);
+	}
+}
+
 /* Loads the boot calibration once. @return 0, or -1 (a protected sensor's NVS entry is refused). */
 static int calibration_load(void)
 {
