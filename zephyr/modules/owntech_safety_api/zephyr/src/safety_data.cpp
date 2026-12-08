@@ -20,6 +20,8 @@
 #include "safety_selftest.h"
 #include <soc.h>
 #include <zephyr/sys/printk.h>
+#include <string.h>
+#include "nvs_storage.h"
 
 extern "C" void spin_data_before_start(void)
 {
@@ -36,6 +38,41 @@ extern "C" void spin_data_before_start(void)
             printk("safety: ADC%u switched to its HRTIM trigger so its watchdog always sees data\n", adc);
         }
     }
+}
+
+/* The sensor's NVS calibration, read the way data_conversion stores it (data_conversion.cpp: name length, name,
+ * ADC, channel, conversion type, parameters), without loading it into data acquisition: the Safety API only reads.
+ * @return 0 (linear gain and offset), -1 none stored, -2 stored by another NVS layout version, -3 not linear */
+extern "C" int safety_calibration_nvs(uint8_t adc, uint8_t channel, float *gain, float *offset)
+{
+    uint16_t stored = nvs_storage_get_version_in_nvs();
+    if (stored == 0)
+    {
+        return -1;
+    }
+    if (stored != nvs_storage_get_current_version())
+    {
+        return -2;
+    }
+    uint8_t buf[48];
+    uint16_t id = ADC_CALIBRATION | (adc & 0x0F) << 4 | (channel & 0x0F);
+    int n = nvs_storage_retrieve_data(id, buf, sizeof(buf));
+    if (n <= 0)
+    {
+        return -1;
+    }
+    uint8_t len = buf[0];
+    if (len + 12 > n || buf[len + 1] != adc || buf[len + 2] != channel)
+    {
+        return -1;
+    }
+    if (buf[len + 3] != 0)   /* conversion_linear (data_conversion.h) */
+    {
+        return -3;
+    }
+    memcpy(gain, &buf[len + 4], sizeof(float));
+    memcpy(offset, &buf[len + 8], sizeof(float));
+    return 0;
 }
 
 extern "C" bool safety_data_started(void)
