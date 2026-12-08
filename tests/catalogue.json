@@ -287,6 +287,18 @@
    "harness": "tests/l0/safety_allocation/run.sh"
   },
   {
+   "id": "L0-ALC-16",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A sensor whose counts fall as the value rises gets hardware paths with its bounds swapped",
+   "criterion": "gain -0.00938, offset 19.73, limits ±7 A: comparator on the high bound, inverted, DAC 1357 (a); watchdog window 1357..2850 (b); on an 8-bit watchdog alone 84..178 (c); software protection still accepted (d); the protection table notes it (e)",
+   "conditions": "Synthetic boards, pure Python (test_allocation.py)",
+   "source": "ADR 0009 (amended 2026-11-26); owntech-foundation/Core-staging#17; `zephyr/modules/owntech_safety_api/scripts/safety_allocation.py`",
+   "status": "implemented",
+   "status_note": "Refused negative gains from 2026-11-24 (#28); supported from 2026-11-26 (issue luizvilla/Core#43)",
+   "harness": "tests/l0/safety_allocation/run.sh"
+  },
+  {
    "id": "L0-CMP-00",
    "tab": "safety",
    "level": "L0",
@@ -860,6 +872,65 @@
    "harness": "tests/l0/spoc_cal/run.sh --run"
   },
   {
+   "id": "L0-INV-00",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Inverted-sensor test harness failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when the build, the flash or the harness fails before its criteria.",
+   "source": "campaign runner",
+   "status": "implemented",
+   "status_note": "Infrastructure fallback",
+   "reports_only_failures": true
+  },
+  {
+   "id": "L0-INV-01",
+   "tab": "safety",
+   "level": "L0",
+   "title": "The build swaps the bounds of a sensor whose counts fall as the value rises",
+   "criterion": "from the SAFETY_INV protection manifest: low bound (-7 A) on COMP1, non-inverted, DAC 3400 (a); high bound (11 A) on an ADC watchdog, window 0..3441 (b; backs up the comparator 41 counts looser); I1_LOW marked inverted (c)",
+   "conditions": "Bare Spin, env SAFETY_INV: Twist 1.4.1 devicetree + tests/firmware/safety_inverted/app.overlay (I1_LOW at gain -0.005, offset +10, comparator-bound low)",
+   "source": "ADR 0009 (amended 2026-11-26); issue luizvilla/Core#43; `zephyr/modules/owntech_safety_api/zephyr/src/safety_trips.c`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-26 (issue luizvilla/Core#43); not yet run on target",
+   "harness": "tests/l0/safety_inverted/run.sh"
+  },
+  {
+   "id": "L0-INV-02",
+   "tab": "safety",
+   "level": "L0",
+   "title": "The inverted sensor's comparator trip is armed, locked and set up as allocated",
+   "criterion": "armed with FLT4 and FLT5 and 2 comparator trips (a); COMP1 EN, LOCK, INPSEL 0, INMSEL 4, POL 0, DAC3 at 3400 (b); FLT4 E=1 P=1 (active high) SRC=01 F=1000 LCK=1 (c)",
+   "conditions": "Bare Spin, env SAFETY_INV: Twist 1.4.1 devicetree + tests/firmware/safety_inverted/app.overlay (I1_LOW at gain -0.005, offset +10, comparator-bound low); read over SWD after the first PWM start",
+   "source": "ADR 0009 (amended 2026-11-26); issue luizvilla/Core#43; `zephyr/modules/owntech_safety_api/zephyr/src/safety_trips.c`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-26 (issue luizvilla/Core#43); not yet run on target",
+   "harness": "tests/l0/safety_inverted/run.sh"
+  },
+  {
+   "id": "L0-INV-03",
+   "tab": "safety",
+   "level": "L0",
+   "title": "A value below the low limit of an inverted sensor trips its comparator (counts rising)",
+   "criterion": "PA1 stepped to 3.3 V (-10.5 A): FLT4 flag, TRIP latched, PWM refused, clear refused while beyond, accepted once back, PWM back",
+   "conditions": "Bare Spin, env SAFETY_INV: Twist 1.4.1 devicetree + tests/firmware/safety_inverted/app.overlay (I1_LOW at gain -0.005, offset +10, comparator-bound low); the firmware drives the floating pin (test code only)",
+   "source": "ADR 0009 (amended 2026-11-26); issue luizvilla/Core#43; `zephyr/modules/owntech_safety_api/zephyr/src/safety_trips.c`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-26 (issue luizvilla/Core#43); not yet run on target",
+   "harness": "tests/l0/safety_inverted/run.sh"
+  },
+  {
+   "id": "L0-INV-04",
+   "tab": "safety",
+   "level": "L0",
+   "title": "Run-time tightening of an inverted sensor follows the count direction, not the bound",
+   "criterion": "setTripThreshold(I1_LOW, -5, 11): rc 0, DAC 3000 (a higher low limit is a lower code); then (-6, 11): rc -1, DAC still 3000",
+   "conditions": "Bare Spin, env SAFETY_INV: Twist 1.4.1 devicetree + tests/firmware/safety_inverted/app.overlay (I1_LOW at gain -0.005, offset +10, comparator-bound low)",
+   "source": "ADR 0009 (amended 2026-11-26); issue luizvilla/Core#43; `zephyr/modules/owntech_safety_api/zephyr/src/safety_trips.c`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-11-26 (issue luizvilla/Core#43); not yet run on target",
+   "harness": "tests/l0/safety_inverted/run.sh"
+  },
+  {
    "tab": "safety",
    "level": "L0",
    "status": "implemented",
@@ -872,7 +943,8 @@
    "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST or SAFETY_L0_OWNVERTER (production allocation of Twist 1.4.2 or Ownverter 1.1.0 + reserved DAC2_CH1), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
    "variants": [
     "twist",
-    "ownverter"
+    "ownverter",
+    "twist_inverted"
    ]
   },
   {
@@ -884,11 +956,12 @@
    "source": "ADR 0009; docs/safety/spoc_bench.md (C11); `tests/l0/spoc_trip/run.py`",
    "id": "L0-TRP-02",
    "title": "Each hardware path (comparator, ADC watchdog) of the manifest trips at its threshold, on its own fault input",
-   "criterion": "per limit and bound (.<board>.<sensor>.<bound>, board twist or ownverter): trip fault, the path's FLT set, outputs off, fine-ramp trip level within ±25 mV of the threshold from the manifest counts; BLOCKED when the bench cannot hold the other current pins",
-   "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST (production Twist 1.4.2 allocation + reserved DAC2_CH1), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
+   "criterion": "per limit and bound (.<board>.<sensor>.<bound>, board twist, ownverter or twist_inverted): trip fault, the path's FLT set, outputs off, fine-ramp trip level within ±25 mV of the threshold from the manifest counts; BLOCKED when the bench cannot hold the other current pins",
+   "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST (production Twist 1.4.2 allocation + reserved DAC2_CH1), SAFETY_L0_OWNVERTER or SAFETY_L0_INVERTED (Twist 1.4.2 with I1_LOW at gain -0.005, offset +10: its high-bound comparator trips on a falling pin, issue luizvilla/Core#43), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
    "variants": [
     "twist",
-    "ownverter"
+    "ownverter",
+    "twist_inverted"
    ]
   },
   {
@@ -900,11 +973,12 @@
    "source": "ADR 0009; docs/safety/spoc_bench.md (C11); `tests/l0/spoc_trip/run.py`",
    "id": "L0-TRP-03",
    "title": "Each software-path limit of the manifest trips at its threshold",
-   "criterion": "per limit and bound (.<board>.<sensor>.<bound>, board twist or ownverter), only that sensor watched: software trip of that sensor, outputs off, trip level within ±25 mV of the threshold; BLOCKED when the bench cannot hold the current pins",
+   "criterion": "per limit and bound (.<board>.<sensor>.<bound>, board twist, ownverter or twist_inverted), only that sensor watched: software trip of that sensor, outputs off, trip level within ±25 mV of the threshold; BLOCKED when the bench cannot hold the current pins",
    "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST (production Twist 1.4.2 allocation + reserved DAC2_CH1), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
    "variants": [
     "twist",
-    "ownverter"
+    "ownverter",
+    "twist_inverted"
    ]
   },
   {

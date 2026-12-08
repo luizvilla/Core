@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'zephyr', 'modules', 'owntech_safety_api',
                                 'scripts'))
-from safety_allocation import allocate  # noqa: E402
+from safety_allocation import allocate, markdown_table  # noqa: E402
 
 
 def line(cid, ok, what, expected, measured):
@@ -43,9 +43,11 @@ def main():
          "('adc_watchdog', 'comparator')", str(kinds(a, 'I1')))
     line('L0-ALC-01.b', hi['comp'] == 1 and hi['flt'] == 4 and lo['flt'] == 1, 'PA1: COMP1 -> FLT4, ADC1 AWD1 -> FLT1',
          'COMP1/FLT4, AWD FLT1', f"COMP{hi['comp']}/FLT{hi['flt']}, AWD FLT{lo['flt']}")
-    line('L0-ALC-01.c', hi['dac_code'] == exp_counts and lo['counts_high'] == exp_counts,
-         'Comparator DAC code and watchdog counts from the sensor gain and offset', str(exp_counts),
-         f"DAC {hi['dac_code']}, AWD {lo['counts_high']}")
+    # The watchdog also backs up the comparator bound, 41 counts (1 % of full scale) looser so the comparator acts
+    # first (#43: on a falling ramp the ADC, reading a few mV low, won the race at the same count).
+    line('L0-ALC-01.c', hi['dac_code'] == exp_counts and lo['counts_high'] == exp_counts + 41,
+         'Comparator DAC code from the sensor gain and offset; the backup watchdog 41 counts beyond it',
+         f'DAC {exp_counts}, AWD {exp_counts + 41}', f"DAC {hi['dac_code']}, AWD {lo['counts_high']}")
 
     # 02 COMP3 serves PA0 or PC1, never both
     a = allocate({'sensors': {'I2': sensor(25, 'PC1', (('adc1', 7),)), 'V1': sensor(29, 'PA0', (('adc1', 1),))},
@@ -141,15 +143,36 @@ def main():
     line('L0-ALC-15', 'ADC2 AWD1' not in used and 'ADC2 AWD2' not in used,
          'ADC2 AWD1 and AWD2 are never assigned (EEV4/EEV5 belong to peak-current mode)', 'not used', str(sorted(used)))
 
-    # 16 a sensor whose counts fall as the value rises (Ownverter v1.1 I_HIGH, #28) is refused for hardware paths
-    a = allocate({'sensors': {'IH': sensor(27, 'PC3', (('adc2', 9),), gain=-0.00938, offset=19.73)},
+    # 16 a sensor whose counts fall as the value rises (Ownverter v1.1 I_HIGH reads +I, Core-staging#17): the high
+    # value is the low count, so the comparator on the high bound trips on falling counts (inverted). Expected counts
+    # worked by hand: +7 A -> (19.73 - 7) / 0.00938 = 1357.1, -7 A -> (19.73 + 7) / 0.00938 = 2849.7.
+    a = allocate({'sensors': {'IH': sensor(30, 'PA1', gain=-0.00938, offset=19.73)}, 'limits': [limit('IH')]})
+    hi = a['limits'][0]['paths']['high'] or {}
+    line('L0-ALC-16.a', not a['errors'] and hi.get('kind') == 'comparator' and hi.get('polarity') == 'inverted'
+         and hi.get('dac_code') == 1357,
+         'Negative gain on PA1: comparator on the high bound, inverted, DAC code of +7 A', 'comparator, inverted, 1357',
+         f"{a['errors'][:1] or ''}{hi.get('kind')}, {hi.get('polarity')}, {hi.get('dac_code')}")
+    lo = a['limits'][0]['paths']['low'] or {}
+    line('L0-ALC-16.b', lo.get('kind') == 'adc_watchdog' and (lo.get('counts_low'), lo.get('counts_high')) == (1316, 2850),
+         'Negative gain: the watchdog on the low bound has -7 A at the top of its window; at the bottom it backs up '
+         'the comparator bound (+7 A, 1357) 41 counts looser',
+         'window 1316..2850', f"{lo.get('kind')}, window {lo.get('counts_low')}..{lo.get('counts_high')}")
+    # Both bounds on one 8-bit watchdog (PC3: no comparator; ADC2 AWD3): 1357 >> 4 = 84, 2850 >> 4 = 178.
+    c = allocate({'sensors': {'IH': sensor(27, 'PC3', (('adc2', 9),), gain=-0.00938, offset=19.73)},
                   'limits': [limit('IH')]})
+    w = c['limits'][0]['paths']['high'] or {}
+    line('L0-ALC-16.c', not c['errors'] and kinds(c, 'IH') == ('adc_watchdog', 'adc_watchdog')
+         and (w.get('counts_low'), w.get('counts_high')) == (84, 178),
+         'Negative gain on PC3: one watchdog window for both bounds, low count from +7 A, high count from -7 A',
+         'window 84..178', f"{c['errors'][:1] or ''}{kinds(c, 'IH')}, window {w.get('counts_low')}..{w.get('counts_high')}")
     b = allocate({'sensors': {'IH': sensor(27, 'PC3', (('adc2', 9),), gain=-0.00938, offset=19.73)},
                   'limits': [limit('IH', protection='software')]})
-    line('L0-ALC-16', len(a['errors']) == 1 and 'negative gain' in a['errors'][0] and not b['errors']
-         and kinds(b, 'IH') == ('software', 'software'),
-         'Negative gain: hardware limit refused with an error; software protection accepted', '1 error; software ok',
-         f"{a['errors'][:1]}; {b['errors'] or kinds(b, 'IH')}")
+    line('L0-ALC-16.d', not b['errors'] and kinds(b, 'IH') == ('software', 'software'),
+         'Negative gain with protection = software: still accepted', "('software', 'software')",
+         f"{b['errors'] or kinds(b, 'IH')}")
+    row = next((r for r in markdown_table('test', a).splitlines() if r.startswith('| IH ')), '')
+    line('L0-ALC-16.e', 'counts fall as the value rises' in row,
+         'Protection table: an inverted sensor says so in its note', 'note "counts fall as the value rises"', row)
     return 0
 
 

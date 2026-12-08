@@ -7,6 +7,7 @@ bash tests/common/spoc_preflight.sh                           # CUT, MUX and sco
 bash tests/l0/spoc_cal/run.sh --run                           # calibrate the bench first (L0-CAL)
 bash tests/l0/spoc_trip/run.sh --run                          # flashes SAFETY_L0_TWIST, runs every case
 bash tests/l0/spoc_trip/run.sh --run --board=ownverter        # SAFETY_L0_OWNVERTER (Ownverter 1.1.0)
+bash tests/l0/spoc_trip/run.sh --run --board=inverted         # SAFETY_L0_INVERTED (Twist 1.4.2, I1_LOW inverted)
 .venv/bin/python tests/l0/spoc_trip/run.py --out /tmp/x --no-flash   # development run, not a campaign
 ```
 
@@ -26,6 +27,10 @@ The CUT keeps the test build after the run: it stays on the safety test firmware
 | Verdict | Trip fault; for a hardware path its own FLT set, for a software path the software trip of that sensor; outputs off; fine trip level within ±25 mV of the threshold |
 
 The threshold comes from the manifest's counts on the CUT's VREFBUF (2048 mV), which the DAC, the ADCs and the comparator DACs share, so their reference errors cancel. An 8-bit watchdog compares `raw >> 4`: it trips at `(HT + 1) × 16` counts or below `LT × 16`.
+
+## Inverted sensor (`--board=inverted`, issue luizvilla/Core#43)
+
+`SAFETY_L0_INVERTED` is Twist 1.4.2 with I1_LOW given a negative gain ([`inverted_draft.overlay`](../../firmware/safety_l0_inverted/inverted_draft.overlay): gain −0.005, offset +10, limits ±7 A unchanged). Its high bound (+7 A) is the comparator at 600 counts (300 mV) with inverted polarity, so it trips on a **falling** pin voltage; its low bound (−7 A) is the ADC watchdog's top at 3400 counts (1700 mV). The runner ramps each case the way its pin crosses the bound, from the sign of the sensor's gain. L0-TRP-01.a compares the test build with the production Twist 1.4.2 built with the same draft, so only the reserved injection DAC differs. Result IDs use `twist_inverted`.
 
 ## Wiring and BLOCKED cases
 

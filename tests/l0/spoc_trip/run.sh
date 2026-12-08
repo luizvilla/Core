@@ -15,6 +15,7 @@
 ## @par Usage
 ##   bash tests/l0/spoc_trip/run.sh --run                    # campaign of its own (Twist 1.4.2)
 ##   bash tests/l0/spoc_trip/run.sh --run --board=ownverter  # Ownverter 1.1.0
+##   bash tests/l0/spoc_trip/run.sh --run --board=inverted   # Twist 1.4.2, I1_LOW inverted (#43)
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
 run=${CORE_TARGET:-0}
@@ -38,9 +39,12 @@ if [ "$run" != 1 ]; then
     exit 0
 fi
 case "$board" in
-    twist) env=SAFETY_L0_TWIST; shield=twist:1_4_2 ;;
-    ownverter) env=SAFETY_L0_OWNVERTER; shield=ownverter:1_1_0 ;;
-    *) echo "unknown board: $board (twist, ownverter)" >&2; exit 2 ;;
+    twist) env=SAFETY_L0_TWIST; shield=twist:1_4_2; extra=() ;;
+    ownverter) env=SAFETY_L0_OWNVERTER; shield=ownverter:1_1_0; extra=() ;;
+    # Twist 1.4.2 with I1_LOW inverted (negative gain, #43): its high bound trips on a falling pin voltage.
+    inverted) env=SAFETY_L0_INVERTED; shield=twist:1_4_2
+              extra=(--draft tests/firmware/safety_l0_inverted/inverted_draft.overlay --board-id twist_inverted) ;;
+    *) echo "unknown board: $board (twist, ownverter, inverted)" >&2; exit 2 ;;
 esac
 py=python3; [ -x "$repo/.venv/bin/python" ] && py="$repo/.venv/bin/python"
 if [ -z "${CORE_TEST_OUT:-}" ]; then
@@ -59,4 +63,4 @@ if ! SPOC_ROLES=mux bash "$repo/tests/common/spoc_preflight.sh" || ! bash "$repo
     blocked "preflight failed, see the MISSING lines above"
     exit 0
 fi
-"$py" "$here/run.py" --out "$CORE_TEST_OUT/l0_trip_$board${nvs:+_nvs}" --env $env --shield $shield $nvs
+"$py" "$here/run.py" --out "$CORE_TEST_OUT/l0_trip_$board${nvs:+_nvs}" --env $env --shield $shield "${extra[@]}" $nvs

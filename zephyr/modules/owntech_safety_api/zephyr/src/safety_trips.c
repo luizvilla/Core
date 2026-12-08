@@ -64,7 +64,8 @@ struct comparator_trip {
 	uint8_t comp;         /* COMPx */
 	uint8_t inpsel;       /* non-inverting input selection (Table 196) */
 	uint8_t flt;          /* HRTIM fault input */
-	uint8_t inverted;     /* low bound: fault input active low (trips when input < reference) */
+	uint8_t inverted;     /* fault input active low (trips when input < reference): the low bound, or the high
+			       * bound of a sensor whose counts fall as the value rises (#43) */
 	uint8_t dac;          /* DACn */
 	uint8_t dac_channel;
 	uint16_t dac_code;    /* threshold, 12-bit, same scale as the ADC counts */
@@ -1007,8 +1008,11 @@ int safety_trips_set_threshold(const char *sensor, bool high_bound, float value)
 		if (code < 0 || code > (int32_t)DAC_FULL_SCALE) {
 			return -3;
 		}
-		/* Tighten only: a lower high limit, a higher low limit (ADR 0009). */
-		if (high_bound ? (code > (int32_t)dac_now[i]) : (code < (int32_t)dac_now[i])) {
+		/* Tighten only: a lower high limit, a higher low limit (ADR 0009). In counts that depends on the
+		 * trip's direction, not on the bound: a non-inverted trip fires above its code (tighter = lower
+		 * code), an inverted one below it (tighter = higher code). A sensor whose counts fall as the value
+		 * rises has its high bound inverted and its low bound non-inverted (#43). */
+		if (!t->inverted ? (code > (int32_t)dac_now[i]) : (code < (int32_t)dac_now[i])) {
 			return -1;
 		}
 		dac_now[i] = (uint16_t)code;
