@@ -1328,7 +1328,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-PWM-14",
    "title": "Pre-init calls: up-down, PWMx2, dead time, ADC edge",
-   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
+   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31), the complement less the dead times on PA8 (chip, 0.62-0.69); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
    "covers": [
     "spin.pwm.setModulation",
     "spin.pwm.getModulation",
