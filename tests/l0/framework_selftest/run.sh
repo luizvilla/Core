@@ -198,6 +198,31 @@ else
     rc=1
 fi
 
+# L0-FWK-09: the build refuses an image MCUboot would refuse (owntech/scripts/mcuboot_size.py, Core-staging#130).
+# Two signed images of the sizes measured on the CUT (Core-staging#125): 221,040 B booted, 221,324 B was refused.
+fwk09=$(python3 - "$repo/owntech/scripts" <<'PY'
+import os, struct, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+import mcuboot_size as m
+def image(path, total, tlv=336):
+    hdr = struct.pack('<IIHHI', m.IMAGE_MAGIC, 0, 0x200, 0, total - 0x200 - tlv).ljust(0x200, b'\0')
+    body = bytes(total - 0x200 - tlv)
+    open(path, 'wb').write(hdr + body + struct.pack('<HH', m.TLV_INFO_MAGIC, tlv) + bytes(tlv - 4) + b'\xff' * 1024)
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for size in (221040, 221324):
+        image(os.path.join(d, 'i.bin'), size)
+        got.append(m.check(os.path.join(d, 'i.bin'), 0x37800)[0])
+print('ok' if got == [True, False] and m.usable_size(0x37800) == 221184 else f'fits {got}, limit {m.usable_size(0x37800)}')
+PY
+)
+if [ "$fwk09" = ok ]; then
+    line L0-FWK-09 PASS "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "as expected"
+else
+    line L0-FWK-09 FAIL "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "$fwk09"
+    rc=1
+fi
+
 # L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
 # decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
 fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
