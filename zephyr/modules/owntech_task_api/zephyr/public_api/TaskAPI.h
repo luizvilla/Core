@@ -69,14 +69,13 @@ public:
 	 *
 	 * @warning Write the critical task as a zero-latency interrupt:
 	 *        make NO kernel call inside it (no printk(), k_uptime_get(),
-	 *        k_sleep(), k_malloc(), mutex, semaphore, nor
+	 *        k_busy_wait(), k_sleep(), k_malloc(), mutex, semaphore, nor
 	 *        suspendBackgroundMs()/suspendBackgroundUs()). With
-	 *        source_tim6 it is one (IRQ_ZERO_LATENCY: the kernel never
-	 *        masks it, so a kernel call races the kernel and can fault
-	 *        the board); with source_hrtim it is the highest-priority
-	 *        kernel interrupt, and the same rule keeps the task portable
-	 *        between sources. Pass values to a background task through
-	 *        variables instead.
+	 *        source_hrtim and source_tim6 alike it is one
+	 *        (IRQ_ZERO_LATENCY: the kernel never masks it, so a kernel
+	 *        call races the kernel and can fault the board). For a short
+	 *        delay, loop on the DWT cycle counter (DWT->CYCCNT). Pass
+	 *        values to a background task through variables instead.
 	 *
 	 * @note  If the `HRTIM` is used to trigger the task (which is the
 	 *        default behavior), then the `HRTIM` must have been
@@ -122,6 +121,12 @@ public:
 	 *        yet, Scheduling will automatically start Data Acquisition.
 	 *        Thus, make sure all ADC configuration has been carried
 	 *        out before starting the uninterruptible task.
+	 *
+	 *        With the Safety API, this call also arms its hardware trips,
+	 *        in the calling thread, before the task runs (ADR 0017). Call
+	 *        it before the first PWM output, and call safety.disarm()
+	 *        (development mode) before it. CPU supervision (the watchdog)
+	 *        starts at the first PWM output enable.
 	 *
 	 * @param manage_data_acquisition Set to false if you want
 	 *        the Scheduling module to not be in charge of Data
