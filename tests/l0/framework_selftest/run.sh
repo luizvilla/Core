@@ -136,6 +136,30 @@ else
 fi
 
 
+# L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
+# decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
+fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
+import run as cal
+good = {'median': 1000.0, 'min': 1000.0, 'max': 1000.0, 'n': 5, 'invalid': 0}
+got = []
+for invalid in (2, 4):
+    calls = []
+    def measure():
+        calls.append(1)
+        return None if len(calls) <= invalid else good
+    value, used = cal.retried(measure)
+    got.append((cal.verdict(value, value is not None), used, len(calls)))
+text = cal.fmt(dict(good, retries=2), 'Hz')
+print('ok' if got == [('PASS', 2, 3), ('BLOCKED', 3, 4)] and 'retried 2 times' in text else f'{got} {text}')
+PY
+)
+if [ "$fwk11" = ok ]; then
+    line L0-FWK-11 PASS "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "as expected"
+else
+    line L0-FWK-11 FAIL "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "$fwk11"
+    rc=1
+fi
+
 # L0-FWK-12: the harness runs OpenOCD 3.1200.0 wherever PlatformIO put it (tests/common/openocd_dir.py): with
 # 3.1200.7 its first SWD write to the running CUT fails (L0-NVS-01 on the SPOC bench, 2026-12-10).
 fwk12=$(cd "$repo/tests/common" && python3 - <<'PY'
