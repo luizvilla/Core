@@ -68,4 +68,4 @@ The CUT's backup registers survive a reset and a reflash. They are shared as fol
 | `TAMP->BKP0R` to `BKP9R` | the Safety API | the latched fault record. No test firmware writes to them directly: use `safety.clearFault()` |
 | `TAMP->BKP10R` to `BKP31R` | the test firmwares | state kept across their own resets (for example `tests/firmware/safety_api/`: boot count, results, pending case) |
 
-A fault latched by one module stays in `BKP0R` to `BKP9R` for the modules after it. `bench_restore.sh` does not clear it yet: Core-staging#157 adds that. Until then, clear it over SWD, or call `safety.clearFault()` from the next firmware.
+A fault latched by one module stays in `BKP0R` to `BKP9R` for the modules after it. `bench_restore.sh` clears it before and after each campaign (`cut_fault_record.py --clear`); within a campaign, a firmware calls `safety.clearFault()` to start clean.
