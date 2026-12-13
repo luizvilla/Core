@@ -31,6 +31,10 @@ The Spin under test, running the test firmware.
 **MUX**:
 The Spin routing CUT pins to the scope channels and injecting test signals.
 
+**Critical task**:
+The user's control code that Core runs at a fixed period, started by a timer (the HRTIM or TIM6) as a zero-latency interrupt: the kernel never delays it, and it makes no kernel call.
+_Avoid_: control task (alone), real-time task
+
 **Campaign**:
 One run of the test runner on one commit, producing a record and a review page.
 _Avoid_: test run, job
@@ -39,7 +43,7 @@ _Avoid_: test run, job
 The set of tests a change must pass, chosen by its change class.
 
 **Change class**:
-The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, or test tooling. It decides the change's gate.
+The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, test tooling, or merge-back (`class:sync`). It decides the change's gate.
 
 **Platform change**:
 A change to what Core is built on (Zephyr, the HAL, the toolchain) rather than to Core's own code; it is compared against a tag of Core taken just before it.
@@ -50,12 +54,19 @@ A change to the tools that run and report the tests (the test framework, the SPO
 **Calibration change**:
 A change to sensor scaling or calibration values, cleared by production data from several boards instead of a bench test.
 
+**Merge-back**:
+A Staging PR that merges Core's `main` into Staging's `main` with a merge commit, as the last step of a graduation (ADR 0016). When it changes no file, its change class is `class:sync`.
+
 **Graduation**:
 Moving a feature from Staging into Core through one curated PR, after which the Staging PRs behind it are closed.
 _Avoid_: upstreaming (for this step), promotion
 
 **Graduation report**:
 The campaign report a human reads to decide on graduation.
+
+**Arming**:
+The Safety API's start, in two parts, each locked until the next reset: the comparator and ADC-watchdog trips in `task.startCritical()`, then CPU supervision (watchdog, system fault, kernel liveness) at the first PWM output. With no critical task, both happen at the first PWM output (ADR 0017).
+_Avoid_: enabling the safety, activation
 
 **Sign-off**:
 A human's validation of a graduation report; may be the author's own, stated in the report.
