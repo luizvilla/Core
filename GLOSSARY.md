@@ -31,6 +31,10 @@ The Spin under test, running the test firmware.
 **MUX**:
 The Spin routing CUT pins to the scope channels and injecting test signals.
 
+**Critical task**:
+The user's control code that Core runs at a fixed period, started by a timer (the HRTIM or TIM6) as a zero-latency interrupt: the kernel never delays it, and it makes no kernel call.
+_Avoid_: control task (alone), real-time task
+
 **Campaign**:
 One run of the test runner on one commit, producing a record and a review page.
 _Avoid_: test run, job
@@ -39,7 +43,7 @@ _Avoid_: test run, job
 The set of tests a change must pass, chosen by its change class.
 
 **Change class**:
-The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, or test tooling. It decides the change's gate.
+The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, test tooling, or merge-back (`class:sync`). It decides the change's gate.
 
 **Platform change**:
 A change to what Core is built on (Zephyr, the HAL, the toolchain) rather than to Core's own code; it is compared against a tag of Core taken just before it.
@@ -50,12 +54,19 @@ A change to the tools that run and report the tests (the test framework, the SPO
 **Calibration change**:
 A change to sensor scaling or calibration values, cleared by production data from several boards instead of a bench test.
 
+**Merge-back**:
+A Staging PR that merges Core's `main` into Staging's `main` with a merge commit, as the last step of a graduation (ADR 0016). When it changes no file, its change class is `class:sync`.
+
 **Graduation**:
 Moving a feature from Staging into Core through one curated PR, after which the Staging PRs behind it are closed.
 _Avoid_: upstreaming (for this step), promotion
 
 **Graduation report**:
 The campaign report a human reads to decide on graduation.
+
+**Arming**:
+The Safety API's start, in two parts, each locked until the next reset: the comparator and ADC-watchdog trips in `task.startCritical()`, then CPU supervision (watchdog, system fault, kernel liveness) at the first PWM output. With no critical task, both happen at the first PWM output (ADR 0017).
+_Avoid_: enabling the safety, activation
 
 **Sign-off**:
 A human's validation of a graduation report; may be the author's own, stated in the report.
@@ -66,6 +77,36 @@ The CUT with no power board under it, on the SPOC bench as wired.
 **Regression suite**:
 Every test that covers Core's API, each placed in a tier; a gate selects from it.
 _Avoid_: test suite (alone)
+
+**Shield binding**:
+The schema of a shield's description: which properties a shield node has, their types, and which are required.
+_Avoid_: overlay YAML
+
+**Overlay structure**:
+Whether a shield's overlay matches its bindings and declares everything the API reads (each leg, sensor and pin).
+_Avoid_: overlay YAML, overlay schema
+
+**Overlay contents**:
+The values in a shield's overlay (gains, offsets, thermistor constants, dead times, frequency limits); they are proven only by data from the real board.
+_Avoid_: calibration (alone)
+
+**Test level**:
+Where the code under test runs: L0 on the SPOC bench (real chip, no power stage), L1 in simulation, L2 on a real, powered converter on an automated power bench (supply, load, meters).
+_Avoid_: level of evidence (for the scope)
+
+**Test scope**:
+What a test checks at its level, e.g. at L0 each API call on its own (API unit), modules that share a resource while one of them changes (interdependency), or a new overlay's structure against the API (overlay); at L1 an average model or a switched model; at L2 each part of a shield on its own or the converter's control against its design (function). A test is named by its level and its scope.
+_Avoid_: design test, D test (for L1 average model)
+
+**Shared resource**:
+Something more than one module depends on: a setting (a hardware value or a quantity derived from it, such as the HRTIM master period or the dispatch period), a budget (a finite pool such as RAM, stack or CPU time per period), or a configuration choice (an overlay value or an init-time mode).
+
+**Interdependency**:
+A dependency of one module on a shared resource that another module or the user can change; it is at risk when the change can break the module silently.
+_Avoid_: module pair, coupling
+
+**Configuration constraint**:
+A limit one configuration choice puts on another (e.g. current mode allows only left-aligned modulation); it is refused, documented, tested, or silent.
 
 **Tier**:
 When and where a test runs, set by what the test needs: build-only (compiles on GitHub's machines, no hardware), per-PR (on the bench for every labelled PR, unattended), nightly (on the bench once a night on Staging's main: too long or wearing for every PR), or supervised (with a person at the bench).
