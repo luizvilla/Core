@@ -85,6 +85,109 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+# L0-FWK-06: a test ID is named by its test level (L0, L1, L2): another prefix fails the catalogue check.
+work=$(mktemp -d)
+mkdir -p "$work/tests"
+cp -r "$repo/tests/common" "$work/tests/"
+bad=
+idrule() {  # <expected: ok|refused> <ID> <level>
+    python3 - "$repo/tests/catalogue.json" "$work/tests/catalogue.json" "$2" "$3" <<'PY'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+row = dict(cat['tests'][0], id=sys.argv[3], level=sys.argv[4])
+row.pop('known_failure', None)
+cat['tests'].append(row)
+json.dump(cat, open(sys.argv[2], 'w'))
+PY
+    if python3 "$work/tests/common/catalogue.py" >"$work/log" 2>&1; then got=ok; else got=refused; fi
+    [ "$got" = "$1" ] || bad="$bad $2: $got;"
+}
+idrule ok L1-FWK-90 L1
+idrule ok L2-FWK-91 L2
+idrule refused D-FWK-92 D
+idrule refused L3-FWK-93 L3
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-06 PASS "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "as expected"
+else
+    line L0-FWK-06 FAIL "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "$bad"
+    rc=1
+fi
+
+# L0-FWK-07: the graduation report script reproduces the pilot's report (Core#176) from its records (#93).
+fx="$repo/tests/l0/framework_selftest/fixtures/graduation_pilot"
+work=$(mktemp -d)
+if python3 "$repo/tests/common/graduation_report.py" --facts "$fx/facts.json" --out "$work/report.md" >"$work/err" 2>&1; then
+    miss=
+    for want in "## 1. Header" "## 2. Gate applied" "## 3. Own tests: before and after" "## 4. Coverage and timing" \
+                "## 5. Departures" "## 6. Sign-off" "Fixes #174." "small fix" "(+30 −3)" "run 45773042775" \
+                "**FAIL** 25 / 8" "**PASS** 33 / 0" "119 covered, 76 gaps"; do
+        grep -qF -- "$want" "$work/report.md" || miss="$miss [$want]"
+    done
+    rows=$(grep -c '^| L0-CTK-0[2-5]\..* \*\*FAIL\*\* | .* PASS |$' "$work/report.md")
+    [ "$rows" = 8 ] || miss="$miss [8 before-FAIL/after-PASS rows: $rows]"
+    if [ -z "$miss" ]; then
+        line L0-FWK-07 PASS "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "as expected"
+    else
+        line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "missing:$miss"
+        rc=1
+    fi
+else
+    line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "exit 0" "$(tail -1 "$work/err")"
+    rc=1
+fi
+# L0-FWK-08: the script refuses a report when the gate is not met (exit 2, reason on stderr).
+bad=
+refuse() {  # <reason expected on stderr> <python edit of the facts dict f>
+    python3 - "$fx/facts.json" "$work/facts.json" "$2" <<'PY'
+import json, sys
+f = json.load(open(sys.argv[1])); exec(sys.argv[3]); json.dump(f, open(sys.argv[2], "w"))
+PY
+    for d in before after run-45773042775 catalogue.json; do ln -sfn "$fx/$d" "$work/$d"; done
+    python3 "$repo/tests/common/graduation_report.py" --facts "$work/facts.json" >/dev/null 2>"$work/err"
+    got=$?
+    [ "$got" = 2 ] && grep -qF -- "$1" "$work/err" || bad="$bad [$1: exit $got]"
+}
+refuse "no matrix row" 'f["coverage"].update(ok=False, missing=["spin.x.y"])'
+refuse "does not fail before" 'f["before"] = "after"'
+refuse "is not a PASS" 'f["labelled_runs"][0]["conclusion"] = "failure"'
+refuse "no labelled SPOC run" 'f["labelled_runs"] = []'
+refuse "no nightly PASS" 'f["change_class"] = "feature"'
+refuse "pass→fail" 'f.update(change_class="platform", before="after", after="before")'
+refuse "production-data" 'f.update(change_class="calibration")'
+refuse "is not merged" 'f["staging_prs"][0]["state"] = "OPEN"'
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-08 PASS "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "as expected"
+else
+    line L0-FWK-08 FAIL "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "$bad"
+    rc=1
+fi
+
+
+# L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
+# decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
+fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
+import run as cal
+good = {'median': 1000.0, 'min': 1000.0, 'max': 1000.0, 'n': 5, 'invalid': 0}
+got = []
+for invalid in (2, 4):
+    calls = []
+    def measure():
+        calls.append(1)
+        return None if len(calls) <= invalid else good
+    value, used = cal.retried(measure)
+    got.append((cal.verdict(value, value is not None), used, len(calls)))
+text = cal.fmt(dict(good, retries=2), 'Hz')
+print('ok' if got == [('PASS', 2, 3), ('BLOCKED', 3, 4)] and 'retried 2 times' in text else f'{got} {text}')
+PY
+)
+if [ "$fwk11" = ok ]; then
+    line L0-FWK-11 PASS "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "as expected"
+else
+    line L0-FWK-11 FAIL "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "$fwk11"
+    rc=1
+fi
 
 # L0-FWK-12: the harness runs OpenOCD 3.1200.0 wherever PlatformIO put it (tests/common/openocd_dir.py): with
 # 3.1200.7 its first SWD write to the running CUT fails (L0-NVS-01 on the SPOC bench, 2026-12-10).

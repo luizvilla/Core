@@ -161,6 +161,50 @@
    "harness": "tests/run_all.sh --l0"
   },
   {
+   "tab": "framework",
+   "level": "L0",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/run_all.sh`; Core-staging#74",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-FWK-06",
+   "title": "Test IDs are named by their test level",
+   "criterion": "a catalogue row with an L1- or L2- ID loads; one with a D- or L3- ID fails the catalogue check",
+   "conditions": "host only: scratch copies of tests/common and catalogue.json with one extra row each"
+  },
+  {
+   "id": "L0-FWK-11",
+   "tab": "framework",
+   "level": "L0",
+   "title": "An invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED",
+   "criterion": "spoc_cal retry with a stand-in measurement: invalid twice then valid gives PASS with 'retried 2 times' in the result; invalid 4 times (1 + 3 retries) gives BLOCKED",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/l0/spoc_cal/run.py`; Core-staging#90, decision in Core-staging#13",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-07",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report script reproduces the pilot report",
+   "criterion": "graduation_report.py on the pilot's trimmed records and facts (Core#176, Staging #31): exit 0; the six sections, Fixes #174, small fix, +30 −3, run 45773042775, campaign 25 / 8 before and 33 / 0 after, 119 covered / 76 gaps, and the 8 L0-CTK rows failing before and passing after",
+   "conditions": "Host only (fixtures in tests/l0/framework_selftest/fixtures/graduation_pilot, no network)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-08",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report is refused when the gate is not met",
+   "criterion": "graduation_report.py exits 2 with the reason on stderr for: a public call with no matrix row; an own test that does not fail before; a failed labelled run; no labelled run; a feature with no nightly PASS containing it; a platform change with a pass→fail; a calibration change without production data; an unmerged Staging PR",
+   "conditions": "Host only (the pilot fixtures, edited)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#13, #93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
    "id": "L0-FWK-12",
    "tab": "framework",
    "level": "L0",
@@ -1337,7 +1381,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-PWM-14",
    "title": "Pre-init calls: up-down, PWMx2, dead time, ADC edge",
-   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
+   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31), the complement less the dead times on PA8 (chip, 0.62-0.69); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
    "covers": [
     "spin.pwm.setModulation",
     "spin.pwm.getModulation",
@@ -1880,7 +1924,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "store / retrieve conversion parameters across a reset",
-   "criterion": "store 0 for linear (pin 52) and NTC (pin 51); -5000 on a pin with no ADC (DataAPI.h); after a reset, retrieve 0 and the parameters back (linear, NTC); the entries are deleted afterwards",
+   "criterion": "store 0 for linear (pin 52) and NTC (pin 51); -2 (ERROR_CHANNEL_NOT_FOUND) on a pin with no ADC (DataAPI.h); after a reset, retrieve 0 and the parameters back (linear, NTC); the entries are deleted afterwards",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -1891,15 +1935,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#39",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/39",
-    "criteria": [
-     "L0-TKD-21.c"
-    ],
-    "note": "-5000 (DataAPI.h, pin not found) cannot fit the int8_t return: -2 comes back"
-   }
+   "target_tier": "per-PR"
   },
   {
    "id": "L0-TKD-22",
@@ -3179,22 +3215,14 @@
    "harness": "tests/run_all.sh --l0 --target --nightly",
    "id": "L0-NVS-12",
    "title": "Store/retrieve on a pin with no ADC channel",
-   "criterion": "storeConversionParametersInMemory / retrieveConversionParametersFromMemory(3) return -5000 \"pin not found\" (DataAPI.h)",
+   "criterion": "storeConversionParametersInMemory / retrieveConversionParametersFromMemory(3) return -2 ERROR_CHANNEL_NOT_FOUND (DataAPI.h)",
    "covers": [
     "spin.data.storeConversionParametersInMemory",
     "spin.data.retrieveConversionParametersFromMemory"
    ],
    "depth": "effect",
    "tier": "nightly",
-   "target_tier": "nightly",
-   "known_failure": {
-    "issue": "#42",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/42",
-    "criteria": [
-     "L0-NVS-12"
-    ],
-    "note": "DataAPI.h documents -5000 (pin not found) for store/retrieveConversionParameters..., but they return int8_t: the code returns ERROR_CHANNEL_NOT_FOUND = -2, which retrieve also uses for a version mismatch"
-   }
+   "target_tier": "nightly"
   },
   {
    "tab": "nvs",
@@ -3246,15 +3274,7 @@
    ],
    "depth": "effect",
    "tier": "nightly",
-   "target_tier": "nightly",
-   "known_failure": {
-    "issue": "#42",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/42",
-    "criteria": [
-     "L0-NVS-16.a"
-    ],
-    "note": "nvs_storage.h documents 0 on success for nvs_storage_store_data; it returns nvs_write()'s byte count (16 for 16 B). Wrappers test < 0, so only direct callers following the docs are misled"
-   }
+   "target_tier": "nightly"
   },
   {
    "tab": "nvs",
@@ -3642,6 +3662,111 @@
    "depth": "effect",
    "tier": "per-PR",
    "target_tier": "per-PR"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-00",
+   "title": "Interdependency test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when target_interdep exits non-zero without reporting a FAIL itself.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-01",
+   "title": "Interdependency test firmware builds and flashes over the ST-Link",
+   "criterion": "`pio run -e IDP -t upload` exits 0",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "spin.pwm.setFrequency",
+    "task.createCritical",
+    "task.startCritical"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-02",
+   "title": "Before setFrequency, the critical task runs at its period and gets every conversion",
+   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-03",
+   "title": "setFrequency does not silently change a running critical task's period",
+   "criterion": "period after setFrequency ±1 % of createCritical's (contract met by #101's options R1 and R2) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "known_failure": {
+    "issue": "#101",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "criteria": [
+     "L0-IDP-03.a",
+     "L0-IDP-03.b",
+     "L0-IDP-03.c"
+    ],
+    "note": "With source_hrtim the master repetition is computed once at createCritical and setFrequency never recomputes it: the task period becomes repetition x the new PWM period. What should happen is #101's decision"
+   }
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-04",
+   "title": "After setFrequency, every conversion still reaches the critical task",
+   "criterion": "values per run = measured period x new PWM frequency ±5 % (not judged for .c: a run holds more than a channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "known_failure": {
+    "issue": "#101",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "criteria": [
+     "L0-IDP-04.e"
+    ],
+    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and the count read from the DMA position wraps: conversions are lost silently"
+   }
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-05",
+   "title": "HRTIM master period and repetition after setFrequency",
+   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
   },
   {
    "id": "L0-ALC-00",
