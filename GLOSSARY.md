@@ -39,7 +39,7 @@ _Avoid_: test run, job
 The set of tests a change must pass, chosen by its change class.
 
 **Change class**:
-The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, or test tooling. It decides the change's gate.
+The kind of change a PR is, declared by its author and checked by the reviewer: docs-only, small fix, feature, platform change, calibration change, test tooling, or merge-back (`class:sync`). It decides the change's gate.
 
 **Platform change**:
 A change to what Core is built on (Zephyr, the HAL, the toolchain) rather than to Core's own code; it is compared against a tag of Core taken just before it.
@@ -49,6 +49,9 @@ A change to the tools that run and report the tests (the test framework, the SPO
 
 **Calibration change**:
 A change to sensor scaling or calibration values, cleared by production data from several boards instead of a bench test.
+
+**Merge-back**:
+A Staging PR that merges Core's `main` into Staging's `main` with a merge commit, as the last step of a graduation (ADR 0016). When it changes no file, its change class is `class:sync`.
 
 **Graduation**:
 Moving a feature from Staging into Core through one curated PR, after which the Staging PRs behind it are closed.
