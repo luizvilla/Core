@@ -85,6 +85,35 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+# L0-FWK-06: a test ID is named by its test level (L0, L1, L2): another prefix fails the catalogue check.
+work=$(mktemp -d)
+mkdir -p "$work/tests"
+cp -r "$repo/tests/common" "$work/tests/"
+bad=
+idrule() {  # <expected: ok|refused> <ID> <level>
+    python3 - "$repo/tests/catalogue.json" "$work/tests/catalogue.json" "$2" "$3" <<'PY'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+row = dict(cat['tests'][0], id=sys.argv[3], level=sys.argv[4])
+row.pop('known_failure', None)
+cat['tests'].append(row)
+json.dump(cat, open(sys.argv[2], 'w'))
+PY
+    if python3 "$work/tests/common/catalogue.py" >"$work/log" 2>&1; then got=ok; else got=refused; fi
+    [ "$got" = "$1" ] || bad="$bad $2: $got;"
+}
+idrule ok L1-FWK-90 L1
+idrule ok L2-FWK-91 L2
+idrule refused D-FWK-92 D
+idrule refused L3-FWK-93 L3
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-06 PASS "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "as expected"
+else
+    line L0-FWK-06 FAIL "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "$bad"
+    rc=1
+fi
+
 # L0-FWK-07: the graduation report script reproduces the pilot's report (Core#176) from its records (#93).
 fx="$repo/tests/l0/framework_selftest/fixtures/graduation_pilot"
 work=$(mktemp -d)
@@ -166,6 +195,30 @@ if [ "$fwk10" = ok ]; then
     line L0-FWK-10 PASS "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "as expected"
 else
     line L0-FWK-10 FAIL "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "$fwk10"
+    rc=1
+fi
+
+# L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
+# decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
+fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
+import run as cal
+good = {'median': 1000.0, 'min': 1000.0, 'max': 1000.0, 'n': 5, 'invalid': 0}
+got = []
+for invalid in (2, 4):
+    calls = []
+    def measure():
+        calls.append(1)
+        return None if len(calls) <= invalid else good
+    value, used = cal.retried(measure)
+    got.append((cal.verdict(value, value is not None), used, len(calls)))
+text = cal.fmt(dict(good, retries=2), 'Hz')
+print('ok' if got == [('PASS', 2, 3), ('BLOCKED', 3, 4)] and 'retried 2 times' in text else f'{got} {text}')
+PY
+)
+if [ "$fwk11" = ok ]; then
+    line L0-FWK-11 PASS "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "as expected"
+else
+    line L0-FWK-11 FAIL "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "$fwk11"
     rc=1
 fi
 
