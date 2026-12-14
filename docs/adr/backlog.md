@@ -91,7 +91,7 @@ Each row says where the decision is written today, and what the domain-modeling 
 | C7 | 2026-12-01 | HRTIM duty near 1 rounds up to 100 %, as a duty near 0 rounds down (center-aligned only). | Luiz | PR #80 | doc: `hrtim.h` (duty cycle update) |
 | C8 | 2026-12-02 | Data API safe restart: `start()` works again after `stop()`. | Luiz | PR #86, #70 | doc: `DataAPI.h` (`stop()`) |
 | C9 | 2026-12-02 | `convertValue()` returns `NO_VALUE` when the channel has no conversion parameters. | Luiz | PR #82, #68 | doc: `DataAPI.h` (`convertValue()`) |
-| C10 | 2026-12-07, 2026-12-14 | Interdependency pilot: R2 with the nearest whole number of PWM periods (the task period moves by at most half a PWM period, refused beyond a tolerance; `setFrequency()` returns a code). The fallback is R3. The maintainers decide. | Luiz (position) | framing Q12, #101 | **in ADR** (0019, proposed) |
+| C10 | 2026-12-07, 2026-12-14 | Interdependency pilot: R2 with the nearest whole number of PWM periods (the task period moves by at most half a PWM period, refused beyond a tolerance; `setFrequency()` returns a code). The fallback is R3. Fixed on Staging now; the maintainers review the decision, the fix and the campaigns at #139. | Luiz | framing Q12, #101 | **in ADR** (0019) |
 | C11 | 2026-12-09 | NVS: "pin not found" is `-2` as documented, a version mismatch gets `-6`, and `nvs_storage_store_data` returns `0`. | Luiz | PR #145 | doc: in PR #145 (open) |
 | C12 | 2026-12-11 | The critical task is a zero-latency interrupt on both sources, so it makes no kernel call. | Luiz | ADR 0010 (#151) | **in ADR** (accepted) |
 

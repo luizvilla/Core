@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-14
 ---
 
@@ -22,7 +22,7 @@ Reading the code adds (not measured):
 
 A configuration constraint must be refused, documented or tested, never silent (Core-staging#99).
 
-**Decision (Luiz Villa, 2026-12-14; proposed to the maintainers, Core-staging#101).** Option R2, with the nearest whole number of PWM periods: **the task period given to `createCritical()` is a contract. `setFrequency()` keeps it within half a PWM period, or refuses and changes nothing.**
+**Decision (Luiz Villa, 2026-12-14, Core-staging#101).** Staging fixes with this option now. It is the pilot of the interdependency tests: the maintainers review the decision, the fix and its before/after campaigns together, as one example of the process, when they validate the full pipeline (Core-staging#139). If they choose another option then, a new ADR supersedes this one. Option R2, with the nearest whole number of PWM periods: **the task period given to `createCritical()` is a contract. `setFrequency()` keeps it within half a PWM period, or refuses and changes nothing.**
 - With `source_hrtim` the task runs every N PWM periods, so its real period is N × the new PWM period, with N = round(task period ÷ new PWM period), computed in HRTIM clock ticks, not in rounded µs (Core-staging#175). The real period is then at most half a PWM period from the requested one: ≤ 5 µs at 100 kHz, ≤ 5 % of a 100 µs task.
 - A getter returns the real period, so a control loop can update its sampling time `Ts`.
 - `setFrequency()` returns an `int8_t`: `0` when done, a negative code for each reason it refuses. The same on `spin.pwm.setFrequency()` and `shield.power.setFrequency()`. Code that ignores the result still compiles.
@@ -46,7 +46,7 @@ A configuration constraint must be refused, documented or tested, never silent (
 - **R2: recompute, refuse otherwise** (chosen). It keeps the meaning of `createCritical(period_us)` and turns every silent break into an explicit refusal. Two variants:
   - **exact only**: refuse unless the task period is a whole number of new PWM periods. The period never moves, but a sweep in 100 Hz steps between 100 and 200 kHz under a 100 µs task is refused at most steps (100.1 kHz is 10.01 periods);
   - **nearest within a tolerance** (chosen): the period moves by at most half a PWM period, a getter gives the real one, the three uses above keep working, and the large errors are still refused (L0-IDP-03 today: 100 µs becomes 200 µs; at 300 kHz a 99 µs task runs at 109.8 µs, Core-staging#175).
-- **R3: the task period is counted in PWM periods** and follows the frequency; only the dispatch is recomputed; documented. No API change, but every change moves the period: Core would have to resize the Safety API checks on each call, and every control loop would need new gains. Kept as the fallback if the maintainers refuse a return value.
+- **R3: the task period is counted in PWM periods** and follows the frequency; only the dispatch is recomputed; documented. No API change, but every change moves the period: Core would have to resize the Safety API checks on each call, and every control loop would need new gains. Kept as the fallback if the maintainers refuse a return value at the review.
 - **R4: document today's behaviour.** Rejected: it leaves the ADC trigger, the buffers, the safety checks and the mixed periods silent.
 
 For the dispatch buffer, three ways were compared: refuse with a code, a message and a getter (chosen); size the buffer for the timer's maximum frequency at start (always works, but every program pays the RAM); resize while running, with a warning (rejected: it moves the DMA buffers while the DMA writes to them).
@@ -55,7 +55,7 @@ For the dispatch buffer, three ways were compared: refuse with a code, a message
 
 - `setFrequency()` changes from `void` to `int8_t`. Source-compatible; the documentation and the examples show the check.
 - L0-IDP-03 and L0-IDP-04 stop being known failures and become the proof of the fix: the measured period is within half a PWM period of the requested one and equal to the getter. New L0-IDP rows check each refusal and its message, the boundary with no mixed period (on the scope), the ADC sample point ratio after a change, no TIM6 overflow, and no trip of an armed Safety API.
-- The fix ticket opens once the maintainers have chosen. If they choose R3, the rows of L0-IDP-03 change, and the Safety API needs a resize on each change.
+- The fix is built on Staging now, with before/after campaigns on L0-IDP, and goes to the maintainers with the pilot (Core-staging#138, #139). If they choose R3 at the review, the rows of L0-IDP-03 change, and the Safety API needs a resize on each change.
 - Current mode is refused until Core-staging#177 is done.
 - The users above keep working: in their 100 to 200 kHz range a 100 µs task moves by at most 5 µs, and the getter gives the real value for their `Ts`. Only a change beyond the tolerance is refused.
 - With `source_tim6`, a run can carry one value more or less after a change to a frequency that does not divide the period. Code that expects a fixed count reads N from the getter.
