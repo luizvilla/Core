@@ -22,7 +22,7 @@ A change that corrects existing behaviour without new API; it is merged into Sta
 New features or reworks; land in Staging first and reach Core only by graduation.
 
 **SPOC bench**:
-The hardware test setup: a CUT Spin, a MUX Spin, an ST-Link and the MHO984 scope, driven by a host computer.
+The hardware test setup: a CUT Spin, a MUX Spin, an ST-Link and the MHO984 scope, driven by a host computer. With the stack (ADR 0018), it also has a partner Spin and a second ST-Link.
 _Avoid_: test bench (alone), rig
 
 **CUT**:
@@ -30,6 +30,14 @@ The Spin under test, running the test firmware.
 
 **MUX**:
 The Spin routing CUT pins to the scope channels and injecting test signals.
+
+**Partner Spin**:
+The second Spin of the SPOC bench, stacked under the CUT and driven by the host, so tests can check what needs two nodes (CAN, sync slave, RS485 between boards).
+_Avoid_: CUT B, second CUT, second node
+
+**Stack**:
+The CUT on top of the partner Spin, joined pin to pin by stacking headers, with only GND and the signal pins in common.
+_Avoid_: sandwich, pair (alone)
 
 **Critical task**:
 The user's control code that Core runs at a fixed period, started by a timer (the HRTIM or TIM6) as a zero-latency interrupt: the kernel never delays it, and it makes no kernel call.
