@@ -36,8 +36,30 @@ assumed that a Twist-config firmware is safe on the bare CUT. Checked for Twist 
 - **No power stage.** The driver and capacitor pins drive optocouplers and relays on a Twist board. On the bare CUT
   they drive nothing.
 
-So the assumption holds for Twist 1.4.2, with the MUX off. The Ownverter config must be checked the same way before its
-module runs (#110).
+So the assumption holds for Twist 1.4.2, with the MUX off.
+
+**Ownverter 1.1.0 (#110), checked the same way.**
+
+- It drives three legs: PWM pins 12, 14, 2, 4, 10, 11 (PA8, PA9, PB12, PB13, PC8, PC9) and driver pins 19, 22, 56
+  (PC12, PC13, PB7). It declares no capacitor pin.
+- `enableDefaultOwnverterSensors()` also drives the temperature mux pins 15 and 21 (PA10, PB9).
+- The overlay's CAN transceiver standby pin (PB4) stays untouched: the test build has no `CONFIG_CAN`.
+- L0-SHD-02 reads every pin above, except PB4, at boot.
+- The only joins on the SPOC are again MUX routes over the loopback wires: PC12–PC13, PB6–PB7, PB4–PC6. The test turns
+  the MUX off before each flash.
+
+So the assumption also holds for Ownverter 1.1.0, with the MUX off.
+
+## Overlays
+
+Per-PR, the module runs once per overlay, in one campaign (`ENVS` in `run.py`):
+
+| Env | Overlay | IDs |
+|---|---|---|
+| `SHD` | Twist 1.4.2 | `L0-SHD-nn[.x]` |
+| `SHD_OWN` | Ownverter 1.1.0 | `L0-SHD-nn.own[-x]` |
+
+`SHD_ENVS=SHD` (comma-separated) restricts a manual run to some envs.
 
 ## Criteria
 
@@ -52,7 +74,23 @@ module runs (#110).
 | L0-SHD-10.01… | `setConversionParametersLinear(0.25, 3.5)` / `setConversionParametersNtcThermistor(4700, 3435, 4700, 300)`, every sensor | read back by `retrieveStoredParameterValue`; used by `convertRawValue` (same formulas) | `setConversionParametersLinear`, `setConversionParametersNtcThermistor` |
 | L0-SHD-07 | `shield.ngnd` | INFO: Twist 1.4.2 declares no NGND switch (1.2.0 and 1.3.0 do: nightly, #111) | |
 | L0-SHD-09.a/.b | new boot; `enableDefaultTwistSensors()` (.a) or `enableDefaultSensors()` (.b), then `spin.data.start()` | each ADC's regular sequence (`SQR1`/`SQR2`) holds the channels of the sensors with that `default-adc`, in `default-order`; each channel is its `spin-pin`'s ADC channel in the datasheet | `enableDefaultTwistSensors`, `enableDefaultSensors` |
+| L0-SHD-11 | new boot; `initBuck(ALL)`, then the getters | `getFrequency` = `default-frequency`, `getFrequencyMin` = `min-frequency`; `getPeriod` = `PERxR` = fHRTIM × 32 / 2^CKPSC / f (÷ 2 in UpDwn); duty limits 0.1..0.9 (docs), raw = limit × period | the 7 getters |
+| L0-SHD-12 | `setDutyCycle(leg, 0.3)`, `setDutyCycleRaw` | `CMP1xR` = 0.3 × period; on the probes, output 1 duty 0.3 and output 2 duty 0.7, each minus the overlay dead time | `setDutyCycle`, `setDutyCycleRaw` |
+| L0-SHD-13 | `setDutyCycleMax/Min/MaxRaw/MinRaw` on LEG1 | read back as float and raw; a duty beyond a limit writes the limit | the 4 limit setters |
+| L0-SHD-14 | `setTriggerValue(leg, 0.25)` | `CMP3xR` = 0.25 × period | `setTriggerValue` |
+| L0-SHD-15 | `setAdcDecim(LEG1, 4)` | `ADC1R.AD1TAC3` 1, `ADCPS1.AD1PSC` 3 | `setAdcDecim` |
+| L0-SHD-16 | `setPhaseShift(LEG2, 180)` | timer C reset on `MSTCMP2`, `MCMP2R` = `MPER` / 2 | `setPhaseShift` |
+| L0-SHD-17 | `setFrequency(100 kHz)` | getter, period, duty kept, 100 kHz on the probes | `setFrequency` |
+| L0-SHD-18 | `connectCapacitor` / `disconnectCapacitor` | capacitor pin low / high | both |
+| L0-SHD-19 | `connectDriver` / `disconnectDriver` | driver pin high / low ("OFF", `Power.h`). | both |
+| L0-SHD-20 | `initBoost`, `initMode(PWMx1/PWMx2)`, `initBuck` with duty 0.3 | PA9 (TA2) duty 0.7 or 0.3, minus the dead time, by convention | `initBoost`, `initMode` |
+| L0-SHD-21 | `setDeadTime(LEG1, 200, 300)` | `DTAR` in ticks of tHRTIM / 8 × 2^DTPRSC (the probes check dead time nightly, L0-PWM-20) | `setDeadTime` |
+| L0-SHD-22.01… | new boot per group; one sensor per ADC, ADC triggers decimated by 10; CUT DAC1 (PA4) injected on the sensor's pin at codes 1024 and 3072 | `getRawValues` mean = the code ±(30 mV + 3 %); `getValues`, `peekLatestValue`, `getLatestValue` within that band converted with the overlay's parameters; `dataValid` `DATA_IS_OK` | the 4 read paths, `triggerTwistTempMeas` |
+| L0-SHD-23 | Ownverter: `enableDefaultOwnverterSensors()`, then `setOwnverterTempMeas(TEMP_1/2/3)` | `mux-spin-pin-1/2` at (1, 0), (0, 1), (1, 1) (`Sensors.h`); INFO on other overlays | `setOwnverterTempMeas` |
 | L0-SHD-08 | | INFO: module duration | |
+
+`shield.power.setSlopeCompensation` stays a gap: it acts only in current mode (nightly, with the PWM current-mode
+checks).
 
 Expected values come from the compiled devicetree of the build (`.pio/build/SHD/zephyr/zephyr.dts`, read with Zephyr's
 `dtlib`), from the Spin pinout (the table of L0-PAD and L0-IOM), and from the STM32G474 datasheet (pin → HRTIM output,
@@ -64,11 +102,42 @@ The sensor's ADC is its `default-adc`, or the ADC of its first channel when the 
 holds calibration for a sensor's channel, the API uses it instead of the overlay's values: the result line then gives
 the parameters in use.
 
+## Injection paths (L0-SHD-22)
+
+The CUT DAC1 output (PA4) goes to MUX channel 1. The soldered TP1–TP3 wire joins channel 1 to channel 2, and channel 2
+is routed to the sensor's pin. DAC and ADC share the 2.048 V VREFBUF, so the expected raw value is the DAC code. With
+Twist 1.4.2, the MUX reaches every sensor pin:
+
+| Sensor | Spin pin | MCU pin | ADC (default) | Path |
+|---|---|---|---|---|
+| V1_LOW | 29 | PA0 | ADC1 | DAC1 → ch1 → TP1–TP3 → ch2 |
+| V2_LOW | 24 | PC0 | ADC2 | same |
+| V_HIGH | 27 | PC3 | ADC1 | same |
+| I1_LOW | 30 | PA1 | ADC1 | same |
+| I2_LOW | 25 | PC1 | ADC2 | same |
+| I_HIGH | 26 | PC2 | ADC2 | same |
+| TEMP_SENSOR_1 | 6 | PB15 | ADC4 | same |
+| TEMP_SENSOR_2 | 31 | PB0 | ADC3 | same |
+| ANALOG_COMM | 35 | PC4 | none | not read (no `default-adc`; L0-TKD reads pin 35 through the Spin API) |
+
+A pin the MUX cannot reach reports INFO `no-injection-path`, and its calls get that gap reason. The MUX injector
+(TP5–TP7) is not used: the framework has no call for it yet, and with one sensor per ADC no current pin floats in a
+reading.
+
+Two bench limits, measured on 2026-12-08:
+
+- **One sensor per ADC per boot.** With the default sets (three channels per ADC, one conversion per trigger), an
+  injected level reads about 40 % of the code on ADC1 and ADC2. The MUX path's source impedance does not recharge the
+  sample capacitor in the driver's 12.5-cycle sampling time, after a conversion of a floating neighbour channel. Alone
+  on its ADC, a channel reads the code. In that run, `getValues` also returned no value for the ADC2 sensors.
+- **ADC triggers decimated by 10.** With one channel on ADC1 and one on ADC2, both triggered every PWM period
+  (200 kHz), the CUT stays in the DMA interrupt (`dma_stm32_is_ht_active`) and the background task never runs. This
+  is a CPU and interrupt budget interdependency (the shared-resource inventory, #98). The test decimates the triggers
+  by 10 (20 kHz).
+
 ## Next tickets
 
-`shield.power` in full (#107), injected reads (#109: `getRawValues`, `getValues`, `peekLatestValue`, `getLatestValue`), Ownverter 1.1.0
-per-PR (#110), every overlay nightly (#111). The research inventory of #99 found that `disconnectDriver()` sets the
-driver pin instead of clearing it: #107 will check it.
+Every Twist and Ownverter overlay nightly (#111).
 
 ## Run
 
