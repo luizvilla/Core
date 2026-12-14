@@ -23,8 +23,6 @@
  * Only on a bare Spin such as the SPOC CUT: it starts PWMA's outputs.
  */
 #include <stdint.h>
-#include <type_traits>
-#include <utility>
 #include <zephyr/kernel.h>
 
 #include "SpinAPI.h"
@@ -71,32 +69,31 @@ void critical_task()
 	g_idp_report.runs = g_idp_report.runs + 1U;
 }
 
-/* setFrequency() returns void before ADR 0019 and int8_t after: call it the same way on both. */
+/* setFrequency() returns void before ADR 0019 and int8_t after: the first overload exists only when it returns a
+ * value (a void cannot be cast to int32_t), and the int argument prefers it to the long one. No <type_traits> in this
+ * toolchain's C++ library. */
 template <typename P>
-static int32_t set_frequency(P &pwm, uint32_t f)
+static auto set_frequency(P &pwm, uint32_t f, int) -> decltype((int32_t)pwm.setFrequency(f))
 {
-	if constexpr (std::is_void_v<decltype(pwm.setFrequency(f))>) {
-		pwm.setFrequency(f);
-		return FREQ_RC_VOID;
-	} else {
-		return pwm.setFrequency(f);
-	}
+	return pwm.setFrequency(f);
+}
+template <typename P>
+static int32_t set_frequency(P &pwm, uint32_t f, long)
+{
+	pwm.setFrequency(f);
+	return FREQ_RC_VOID;
 }
 
-/* task.getCriticalPeriodUs() exists only after ADR 0019. */
-template <typename T, typename = void>
-struct has_period_getter : std::false_type {};
+/* task.getCriticalPeriodUs() exists only after ADR 0019: same overload choice. */
 template <typename T>
-struct has_period_getter<T, std::void_t<decltype(std::declval<T &>().getCriticalPeriodUs())>> : std::true_type {};
-
-template <typename T>
-static uint32_t period_ns(T &t)
+static auto period_ns(T &t, int) -> decltype((uint32_t)(t.getCriticalPeriodUs() * 1000.0f))
 {
-	if constexpr (has_period_getter<T>::value) {
-		return (uint32_t)(t.getCriticalPeriodUs() * 1000.0f + 0.5f);
-	} else {
-		return NO_GETTER;
-	}
+	return (uint32_t)(t.getCriticalPeriodUs() * 1000.0f + 0.5f);
+}
+template <typename T>
+static uint32_t period_ns(T &, long)
+{
+	return NO_GETTER;
 }
 
 static void handle(uint32_t kind)
@@ -108,9 +105,9 @@ static void handle(uint32_t kind)
 			task.startCritical(true);
 		}
 	} else if (kind == 2U) {
-		g_idp_report.freq_rc = set_frequency(spin.pwm, g_idp_report.req_freq_hz);
+		g_idp_report.freq_rc = set_frequency(spin.pwm, g_idp_report.req_freq_hz, 0);
 	}
-	g_idp_report.period_ns = period_ns(task);
+	g_idp_report.period_ns = period_ns(task, 0);
 }
 
 void loop_background_task()
