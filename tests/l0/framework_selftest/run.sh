@@ -165,6 +165,64 @@ else
 fi
 
 
+# L0-FWK-10: a build that fails on a library clone is retried once, then reported BLOCKED, not FAIL
+# (target_harness.flash, Core-staging#131). A stand-in for pio prints PlatformIO's clone error, then succeeds or not.
+fwk10=$(cd "$repo/tests/common" && python3 - <<'PY'
+import contextlib, io, os, stat, tempfile
+import target_harness as th
+th.clear_safety_record = lambda: None
+th.NETWORK_RETRY_S = 0
+clone = "VCSBaseException: VCS: Could not process command ['git', 'clone', '--recursive', 'https://github.com/x.git']"
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for case, script in (('clone once', f'[ -e {d}/n ] && exit 0; touch {d}/n; echo "{clone}"; exit 1'),
+                         ('clone twice', f'echo "{clone}"; exit 1'),
+                         ('compile error', 'echo "error: x undeclared"; exit 1')):
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+        th.PIO = os.path.join(d, 'pio')
+        open(th.PIO, 'w').write('#!/bin/sh\n' + script + '\n')
+        os.chmod(th.PIO, stat.S_IRWXU)
+        log = os.path.join(d, 'build.txt')
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = th.flash('NONE', log)
+        got.append((case, th.flash_verdict(rc), os.path.exists(log + '.try1')))
+want = [('clone once', 'PASS', True), ('clone twice', 'BLOCKED', True), ('compile error', 'FAIL', False)]
+print('ok' if got == want else str(got))
+PY
+)
+if [ "$fwk10" = ok ]; then
+    line L0-FWK-10 PASS "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "as expected"
+else
+    line L0-FWK-10 FAIL "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "$fwk10"
+    rc=1
+fi
+
+# L0-FWK-09: the build refuses an image MCUboot would refuse (owntech/scripts/mcuboot_size.py, Core-staging#130).
+# Two signed images of the sizes measured on the CUT (Core-staging#125): 221,040 B booted, 221,324 B was refused.
+fwk09=$(python3 - "$repo/owntech/scripts" <<'PY'
+import os, struct, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+import mcuboot_size as m
+def image(path, total, tlv=336):
+    hdr = struct.pack('<IIHHI', m.IMAGE_MAGIC, 0, 0x200, 0, total - 0x200 - tlv).ljust(0x200, b'\0')
+    body = bytes(total - 0x200 - tlv)
+    open(path, 'wb').write(hdr + body + struct.pack('<HH', m.TLV_INFO_MAGIC, tlv) + bytes(tlv - 4) + b'\xff' * 1024)
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for size in (221040, 221324):
+        image(os.path.join(d, 'i.bin'), size)
+        got.append(m.check(os.path.join(d, 'i.bin'), 0x37800)[0])
+print('ok' if got == [True, False] and m.usable_size(0x37800) == 221184 else f'fits {got}, limit {m.usable_size(0x37800)}')
+PY
+)
+if [ "$fwk09" = ok ]; then
+    line L0-FWK-09 PASS "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "as expected"
+else
+    line L0-FWK-09 FAIL "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "$fwk09"
+    rc=1
+fi
+
 # L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
 # decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
 fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
