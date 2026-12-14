@@ -761,8 +761,8 @@ def loop_uart(b, mux):
 
 
 def loop_encoder(b, mux):
-    """Core pulls the index input (PD2, TIM3 ETR, active high) up and enables it, so an unconnected index resets the count
-    every cycle. .a holds it low over SWD (an encoder whose index does not come); .b records it unconnected."""
+    """The index input (PD2, TIM3 ETR, active high) is enabled. .a holds it low over SWD (an encoder whose index does not
+    come); .b leaves it unconnected: Core pulls it down, so the count must follow the edges (#78)."""
     good = True
     for sub, low in (('b', False), ('a', True)):
         loop_route(b, mux, {'ch1': ENC_A, 'ch2': 'PC6', 'ch3': ENC_B, 'ch4': 'PC7'})
@@ -781,11 +781,11 @@ def loop_encoder(b, mux):
         c2 = b.step('TIMER_GET', 3)[0]['ret0']
         d1, d2 = (c1 - c0 + 0x8000) % 0x10000 - 0x8000, (c2 - c1 + 0x8000) % 0x10000 - 0x8000
         n = 4 * ENC_CYCLES  # encoder mode on both inputs counts every edge (RM0440, SMS 0011)
-        good &= line(f'L0-IOM-22.{sub}', abs(d1) == n and d2 == -d1 if low else 'INFO',
+        good &= line(f'L0-IOM-22.{sub}', abs(d1) == n and d2 == -d1,
                      f'getIncrementalEncoderValue(TIMER3) over {ENC_CYCLES} quadrature cycles on {ENC_A}/{ENC_B} (looped '
                      'through the MUX to PC6/PC7), A leading then B leading; index PD2 '
-                     + ('pulled down over SWD' if low else 'unconnected (Core pulls it up)'),
-                     f'±{n} counts, then back by the same amount' if low else 'recorded',
+                     + ('pulled down over SWD' if low else 'unconnected'),
+                     f'±{n} counts, then back by the same amount',
                      f'{c0} -> {c1} ({d1:+d}) -> {c2} ({d2:+d})')
     return good
 
