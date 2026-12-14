@@ -144,6 +144,20 @@ public:
 	 */
 	void stopCritical();
 
+	/**
+	 * @brief Returns the real period of the critical task, in µs.
+	 *
+	 *        With source_hrtim the task runs every whole number of PWM
+	 *        periods: the nearest to the period given to createCritical(),
+	 *        at most half a PWM period from it (ADR 0019). It changes when
+	 *        spin.pwm.setFrequency() changes the PWM period. Use it for the
+	 *        sampling time of a control loop. With source_tim6 it is the
+	 *        period given to createCritical().
+	 *
+	 * @return the real period in µs, or 0 if no critical task is defined.
+	 */
+	float getCriticalPeriodUs();
+
 
 #ifdef CONFIG_OWNTECH_TASK_ENABLE_ASYNCHRONOUS_TASKS
 
