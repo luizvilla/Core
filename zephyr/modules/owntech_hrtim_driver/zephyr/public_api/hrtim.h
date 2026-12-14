@@ -621,6 +621,8 @@ hrtim_external_trigger_t hrtim_eev_get(hrtim_tu_number_t tu_number);
 #define HRTIM_FREQUENCY_BELOW_MIN       -1  /* below the timer's minimum frequency */
 #define HRTIM_FREQUENCY_TASK_TOLERANCE  -2  /* the critical task period would move more than its tolerance */
 #define HRTIM_FREQUENCY_TASK_REPETITION -3  /* the critical task would need more than 256 PWM periods */
+#define HRTIM_FREQUENCY_DISPATCH_BUFFER -4  /* one task period's conversions would not fit the data dispatch buffer */
+#define HRTIM_FREQUENCY_CURRENT_MODE    -5  /* a timing unit runs in current mode (Core-staging#177) */
 
 /**
  * @brief Checks a frequency change against the critical task (ADR 0019).

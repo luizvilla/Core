@@ -11,6 +11,7 @@
  * req_period_us, req_freq_hz, then req_seq):
  *  - kind 1, start: createCritical(req_period_us, req_source), then startCritical(true): the scheduler dispatches
  *    the ADC data before each run;
+ *  - kind 3, current mode: PWMB set to current mode and initialised (outputs not started);
  *  - kind 2, frequency: spin.pwm.setFrequency(req_freq_hz), while the task runs or before it is created; its
  *    return code goes to freq_rc (ADR 0019, Core-staging#180).
  * After each request the firmware writes the real task period from task.getCriticalPeriodUs() (ADR 0019), in ns.
@@ -104,6 +105,10 @@ static void handle(uint32_t kind)
 		if (g_idp_report.rc == 0) {
 			task.startCritical(true);
 		}
+	} else if (kind == 3U) {
+		/* PWMB in current mode: setFrequency() refuses it (ADR 0019, #177) */
+		spin.pwm.setMode(PWMB, CURRENT_MODE);
+		spin.pwm.initUnit(PWMB);
 	} else if (kind == 2U) {
 		g_idp_report.freq_rc = set_frequency(spin.pwm, g_idp_report.req_freq_hz, 0);
 	}

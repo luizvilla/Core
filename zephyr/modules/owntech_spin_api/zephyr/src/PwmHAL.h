@@ -492,7 +492,14 @@ public:
       *         - `-2` the nearest whole number of PWM periods puts the
       *           critical task period more than 5 % from its request;
       *         - `-3` the critical task (source_hrtim) would need more
-      *           than 256 PWM periods.
+      *           than 256 PWM periods;
+      *         - `-4` one task period's ADC conversions would not fit the
+      *           data buffer sized at task.startCritical(): start the task
+      *           at the highest frequency you will use;
+      *         - `-5` a timing unit runs in current mode (not supported
+      *           yet, Core-staging#177).
+      *
+      *        The ADC trigger points keep their place in the period.
       */
      int8_t setFrequency(uint32_t frequency_update);
 
