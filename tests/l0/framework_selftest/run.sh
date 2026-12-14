@@ -165,6 +165,39 @@ else
 fi
 
 
+# L0-FWK-10: a build that fails on a library clone is retried once, then reported BLOCKED, not FAIL
+# (target_harness.flash, Core-staging#131). A stand-in for pio prints PlatformIO's clone error, then succeeds or not.
+fwk10=$(cd "$repo/tests/common" && python3 - <<'PY'
+import contextlib, io, os, stat, tempfile
+import target_harness as th
+th.clear_safety_record = lambda: None
+th.NETWORK_RETRY_S = 0
+clone = "VCSBaseException: VCS: Could not process command ['git', 'clone', '--recursive', 'https://github.com/x.git']"
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for case, script in (('clone once', f'[ -e {d}/n ] && exit 0; touch {d}/n; echo "{clone}"; exit 1'),
+                         ('clone twice', f'echo "{clone}"; exit 1'),
+                         ('compile error', 'echo "error: x undeclared"; exit 1')):
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+        th.PIO = os.path.join(d, 'pio')
+        open(th.PIO, 'w').write('#!/bin/sh\n' + script + '\n')
+        os.chmod(th.PIO, stat.S_IRWXU)
+        log = os.path.join(d, 'build.txt')
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = th.flash('NONE', log)
+        got.append((case, th.flash_verdict(rc), os.path.exists(log + '.try1')))
+want = [('clone once', 'PASS', True), ('clone twice', 'BLOCKED', True), ('compile error', 'FAIL', False)]
+print('ok' if got == want else str(got))
+PY
+)
+if [ "$fwk10" = ok ]; then
+    line L0-FWK-10 PASS "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "as expected"
+else
+    line L0-FWK-10 FAIL "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "$fwk10"
+    rc=1
+fi
+
 # L0-FWK-09: the build refuses an image MCUboot would refuse (owntech/scripts/mcuboot_size.py, Core-staging#130).
 # Two signed images of the sizes measured on the CUT (Core-staging#125): 221,040 B booted, 221,324 B was refused.
 fwk09=$(python3 - "$repo/owntech/scripts" <<'PY'
