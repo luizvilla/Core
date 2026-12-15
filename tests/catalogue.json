@@ -1586,7 +1586,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "createCritical refuses what TaskAPI.h refuses, and redefines a stopped task",
-   "criterion": "-1 for nullptr, for 102 us on source_hrtim (not a multiple of the 5 us PWM period) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
+   "criterion": "-1 for nullptr, for 7 us on source_hrtim (the nearest whole PWM period, 5 us, is more than 5 % off: ADR 0019) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -3727,7 +3727,7 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3739,7 +3739,7 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3758,13 +3758,13 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-02",
    "title": "Before setFrequency, the critical task runs at its period and gets every conversion",
-   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -3772,62 +3772,131 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-03",
-   "title": "setFrequency does not silently change a running critical task's period",
-   "criterion": "period after setFrequency ±1 % of createCritical's (contract met by #101's options R1 and R2) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "title": "setFrequency keeps a running critical task's period within half a PWM period, or refuses and keeps it",
+   "criterion": "accepted (.a .b .d .e .g): period after setFrequency within half a new PWM period of createCritical's, +1 % measurement; refused (.c .f .h): period unchanged ±1 % (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
-   "depth": "effect",
-   "known_failure": {
-    "issue": "#101",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
-    "criteria": [
-     "L0-IDP-03.a",
-     "L0-IDP-03.b",
-     "L0-IDP-03.c"
-    ],
-    "note": "With source_hrtim the master repetition is computed once at createCritical and setFrequency never recomputes it: the task period becomes repetition x the new PWM period. What should happen is #101's decision"
-   }
+   "depth": "effect"
   },
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-04",
    "title": "After setFrequency, every conversion still reaches the critical task",
-   "criterion": "values per run = measured period x new PWM frequency ±5 % (not judged for .c: a run holds more than a channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "values per run = measured period x the PWM frequency the master period gives ±5 % (judged where one run fits a 32-value channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect",
    "known_failure": {
-    "issue": "#101",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "issue": "#180",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/180",
     "criteria": [
      "L0-IDP-04.e"
     ],
-    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and the count read from the DMA position wraps: conversions are lost silently"
+    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and conversions are lost silently. ADR 0019 refuses such a change (#180, second part)"
    }
   },
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-05",
    "title": "HRTIM master period and repetition after setFrequency",
-   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-06",
+   "title": "setFrequency returns 0 when done and a code for each reason it refuses",
+   "criterion": "0 for .a .b .d .e .g; -1 below the minimum frequency (.f); -2 task period beyond the 5 % tolerance (.h); -3 more than 256 PWM periods with source_hrtim (.c) (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "spin.pwm.setFrequency"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-07",
+   "title": "A refused setFrequency changes nothing",
+   "criterion": "MPER and MREP equal to their values before the call (.c .f .h) (ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-08",
+   "title": "createCritical takes the nearest whole number of PWM periods, counted in clock ticks",
+   "criterion": "one boot each, setFrequency then createCritical(source_hrtim): .a 250 kHz 100 us, .b 300 kHz 100 us, .c 300 kHz 99 us: returns 0 and the period is within half a PWM period of the request +1 %; .d 200 kHz 7 us (29 % off): refused (#175, ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "task.createCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-09",
+   "title": "setFrequency sets the HRTIM master period to the nearest count",
+   "criterion": "MPER = 32 x 170 MHz / f rounded to the nearest, ±1 (.a .b .g after createCritical; .ca .cb .cc before it) (#178)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-10",
+   "title": "task.getCriticalPeriodUs() gives the real period of the critical task",
+   "criterion": "getter = measured period ±1 % after each setFrequency (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz) (ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "task.getCriticalPeriodUs"
+   ]
   },
   {
    "id": "L0-ALC-00",
