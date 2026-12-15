@@ -1586,7 +1586,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "createCritical refuses what TaskAPI.h refuses, and redefines a stopped task",
-   "criterion": "-1 for nullptr, for 102 us on source_hrtim (not a multiple of the 5 us PWM period) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
+   "criterion": "-1 for nullptr, for 7 us on source_hrtim (the nearest whole PWM period, 5 us, is more than 5 % off: ADR 0019) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
