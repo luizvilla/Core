@@ -85,4 +85,195 @@ else
     line L0-FWK-05 FAIL "a campaign stops after a failed or blocked L0-CAL" "later tests not run and listed in the record" "$bad"
     rc=1
 fi
+# L0-FWK-06: a test ID is named by its test level (L0, L1, L2): another prefix fails the catalogue check.
+work=$(mktemp -d)
+mkdir -p "$work/tests"
+cp -r "$repo/tests/common" "$work/tests/"
+bad=
+idrule() {  # <expected: ok|refused> <ID> <level>
+    python3 - "$repo/tests/catalogue.json" "$work/tests/catalogue.json" "$2" "$3" <<'PY'
+import json, sys
+cat = json.load(open(sys.argv[1]))
+row = dict(cat['tests'][0], id=sys.argv[3], level=sys.argv[4])
+row.pop('known_failure', None)
+cat['tests'].append(row)
+json.dump(cat, open(sys.argv[2], 'w'))
+PY
+    if python3 "$work/tests/common/catalogue.py" >"$work/log" 2>&1; then got=ok; else got=refused; fi
+    [ "$got" = "$1" ] || bad="$bad $2: $got;"
+}
+idrule ok L1-FWK-90 L1
+idrule ok L2-FWK-91 L2
+idrule refused D-FWK-92 D
+idrule refused L3-FWK-93 L3
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-06 PASS "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "as expected"
+else
+    line L0-FWK-06 FAIL "test IDs are named by their level" "L1-, L2- accepted; D-, L3- refused" "$bad"
+    rc=1
+fi
+
+# L0-FWK-07: the graduation report script reproduces the pilot's report (Core#176) from its records (#93).
+fx="$repo/tests/l0/framework_selftest/fixtures/graduation_pilot"
+work=$(mktemp -d)
+if python3 "$repo/tests/common/graduation_report.py" --facts "$fx/facts.json" --out "$work/report.md" >"$work/err" 2>&1; then
+    miss=
+    for want in "## 1. Header" "## 2. Gate applied" "## 3. Own tests: before and after" "## 4. Coverage and timing" \
+                "## 5. Departures" "## 6. Sign-off" "Fixes #174." "small fix" "(+30 −3)" "run 45773042775" \
+                "**FAIL** 25 / 8" "**PASS** 33 / 0" "119 covered, 76 gaps"; do
+        grep -qF -- "$want" "$work/report.md" || miss="$miss [$want]"
+    done
+    rows=$(grep -c '^| L0-CTK-0[2-5]\..* \*\*FAIL\*\* | .* PASS |$' "$work/report.md")
+    [ "$rows" = 8 ] || miss="$miss [8 before-FAIL/after-PASS rows: $rows]"
+    if [ -z "$miss" ]; then
+        line L0-FWK-07 PASS "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "as expected"
+    else
+        line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "six sections, the pilot's facts, 8 FAIL→PASS rows" "missing:$miss"
+        rc=1
+    fi
+else
+    line L0-FWK-07 FAIL "graduation report reproduces the pilot (Core#176)" "exit 0" "$(tail -1 "$work/err")"
+    rc=1
+fi
+# L0-FWK-08: the script refuses a report when the gate is not met (exit 2, reason on stderr).
+bad=
+refuse() {  # <reason expected on stderr> <python edit of the facts dict f>
+    python3 - "$fx/facts.json" "$work/facts.json" "$2" <<'PY'
+import json, sys
+f = json.load(open(sys.argv[1])); exec(sys.argv[3]); json.dump(f, open(sys.argv[2], "w"))
+PY
+    for d in before after run-45773042775 catalogue.json; do ln -sfn "$fx/$d" "$work/$d"; done
+    python3 "$repo/tests/common/graduation_report.py" --facts "$work/facts.json" >/dev/null 2>"$work/err"
+    got=$?
+    [ "$got" = 2 ] && grep -qF -- "$1" "$work/err" || bad="$bad [$1: exit $got]"
+}
+refuse "no matrix row" 'f["coverage"].update(ok=False, missing=["spin.x.y"])'
+refuse "does not fail before" 'f["before"] = "after"'
+refuse "is not a PASS" 'f["labelled_runs"][0]["conclusion"] = "failure"'
+refuse "no labelled SPOC run" 'f["labelled_runs"] = []'
+refuse "no nightly PASS" 'f["change_class"] = "feature"'
+refuse "pass→fail" 'f.update(change_class="platform", before="after", after="before")'
+refuse "production-data" 'f.update(change_class="calibration")'
+refuse "is not merged" 'f["staging_prs"][0]["state"] = "OPEN"'
+rm -rf "$work"
+if [ -z "$bad" ]; then
+    line L0-FWK-08 PASS "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "as expected"
+else
+    line L0-FWK-08 FAIL "graduation report refused when the gate is not met" "exit 2 with the reason, 8 cases" "$bad"
+    rc=1
+fi
+
+
+# L0-FWK-10: a build that fails on a library clone is retried once, then reported BLOCKED, not FAIL
+# (target_harness.flash, Core-staging#131). A stand-in for pio prints PlatformIO's clone error, then succeeds or not.
+fwk10=$(cd "$repo/tests/common" && python3 - <<'PY'
+import contextlib, io, os, stat, tempfile
+import target_harness as th
+th.clear_safety_record = lambda: None
+th.NETWORK_RETRY_S = 0
+clone = "VCSBaseException: VCS: Could not process command ['git', 'clone', '--recursive', 'https://github.com/x.git']"
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for case, script in (('clone once', f'[ -e {d}/n ] && exit 0; touch {d}/n; echo "{clone}"; exit 1'),
+                         ('clone twice', f'echo "{clone}"; exit 1'),
+                         ('compile error', 'echo "error: x undeclared"; exit 1')):
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+        th.PIO = os.path.join(d, 'pio')
+        open(th.PIO, 'w').write('#!/bin/sh\n' + script + '\n')
+        os.chmod(th.PIO, stat.S_IRWXU)
+        log = os.path.join(d, 'build.txt')
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = th.flash('NONE', log)
+        got.append((case, th.flash_verdict(rc), os.path.exists(log + '.try1')))
+want = [('clone once', 'PASS', True), ('clone twice', 'BLOCKED', True), ('compile error', 'FAIL', False)]
+print('ok' if got == want else str(got))
+PY
+)
+if [ "$fwk10" = ok ]; then
+    line L0-FWK-10 PASS "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "as expected"
+else
+    line L0-FWK-10 FAIL "a build that fails on a library clone is retried, then BLOCKED" "clone fails once: PASS; twice: BLOCKED; compile error: FAIL, no retry" "$fwk10"
+    rc=1
+fi
+
+# L0-FWK-09: the build refuses an image MCUboot would refuse (owntech/scripts/mcuboot_size.py, Core-staging#130).
+# Two signed images of the sizes measured on the CUT (Core-staging#125): 221,040 B booted, 221,324 B was refused.
+fwk09=$(python3 - "$repo/owntech/scripts" <<'PY'
+import os, struct, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+import mcuboot_size as m
+def image(path, total, tlv=336):
+    hdr = struct.pack('<IIHHI', m.IMAGE_MAGIC, 0, 0x200, 0, total - 0x200 - tlv).ljust(0x200, b'\0')
+    body = bytes(total - 0x200 - tlv)
+    open(path, 'wb').write(hdr + body + struct.pack('<HH', m.TLV_INFO_MAGIC, tlv) + bytes(tlv - 4) + b'\xff' * 1024)
+got = []
+with tempfile.TemporaryDirectory() as d:
+    for size in (221040, 221324):
+        image(os.path.join(d, 'i.bin'), size)
+        got.append(m.check(os.path.join(d, 'i.bin'), 0x37800)[0])
+print('ok' if got == [True, False] and m.usable_size(0x37800) == 221184 else f'fits {got}, limit {m.usable_size(0x37800)}')
+PY
+)
+if [ "$fwk09" = ok ]; then
+    line L0-FWK-09 PASS "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "as expected"
+else
+    line L0-FWK-09 FAIL "the build refuses an image MCUboot would refuse" "221,040 B fits, 221,324 B refused (limit 221,184 B)" "$fwk09"
+    rc=1
+fi
+
+# L0-FWK-11: an invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED (tests/l0/spoc_cal,
+# decision of Core-staging#13, Core-staging#90). A stand-in measurement answers invalid (None) 2 or 4 times.
+fwk11=$(cd "$repo/tests/l0/spoc_cal" && python3 - <<'PY'
+import run as cal
+good = {'median': 1000.0, 'min': 1000.0, 'max': 1000.0, 'n': 5, 'invalid': 0}
+got = []
+for invalid in (2, 4):
+    calls = []
+    def measure():
+        calls.append(1)
+        return None if len(calls) <= invalid else good
+    value, used = cal.retried(measure)
+    got.append((cal.verdict(value, value is not None), used, len(calls)))
+text = cal.fmt(dict(good, retries=2), 'Hz')
+print('ok' if got == [('PASS', 2, 3), ('BLOCKED', 3, 4)] and 'retried 2 times' in text else f'{got} {text}')
+PY
+)
+if [ "$fwk11" = ok ]; then
+    line L0-FWK-11 PASS "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "as expected"
+else
+    line L0-FWK-11 FAIL "an invalid L0-CAL reading is retried up to 3 times, then BLOCKED" "invalid twice then valid: PASS, retried 2 times; invalid 4 times: BLOCKED" "$fwk11"
+    rc=1
+fi
+
+# L0-FWK-12: the harness runs OpenOCD 3.1200.0 wherever PlatformIO put it (tests/common/openocd_dir.py): with
+# 3.1200.7 its first SWD write to the running CUT fails (L0-NVS-01 on the SPOC bench, 2026-12-10).
+fwk12=$(cd "$repo/tests/common" && python3 - <<'PY'
+import contextlib, io, json, os, tempfile
+import openocd_dir as o
+os.environ.pop('SPOC_OPENOCD_DIR', None)
+def pkg(d, layout):
+    for name, ver in layout.items():
+        os.makedirs(os.path.join(d, name))
+        json.dump({'version': ver}, open(os.path.join(d, name, 'package.json'), 'w'))
+got = []
+for layout, want in (({'tool-openocd': '3.1200.7', 'tool-openocd@3.1200.0': '3.1200.0'}, 'tool-openocd@3.1200.0'),
+                     ({'tool-openocd': '3.1200.0', 'tool-openocd@3.1200.7': '3.1200.7'}, 'tool-openocd'),
+                     ({'tool-openocd': '3.1200.7'}, 'tool-openocd')):
+    with tempfile.TemporaryDirectory() as d:
+        pkg(d, layout)
+        with contextlib.redirect_stderr(io.StringIO()):
+            got.append(os.path.basename(o.openocd_dir(d)) == want)
+os.environ['SPOC_OPENOCD_DIR'] = '/x/openocd'
+got.append(o.openocd_dir('/nowhere') == '/x/openocd')
+print('ok' if all(got) else str(got))
+PY
+)
+if [ "$fwk12" = ok ]; then
+    line L0-FWK-12 PASS "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "as expected"
+else
+    line L0-FWK-12 FAIL "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "$fwk12"
+    rc=1
+fi
 exit $rc

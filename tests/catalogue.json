@@ -76,6 +76,15 @@
    ]
   },
   {
+   "id": "shield",
+   "title": "Shield",
+   "question": "Does the Shield API drive and convert what a shield's overlay declares, on a real chip? (L0 Shield module, Core-staging#103/#106; the chain, not the values)",
+   "notes": [
+    "One firmware for the module (env SHD, tests/firmware/shield), built with the shield of platformio.ini (Twist 1.4.2): the host commands steps over SWD and judges pins, HRTIM registers, the direct probes (MUX off) and return values. Expected values come from the build's compiled devicetree. Every result line names the overlay.",
+    "What L0 proves: the API drives the pins and converts with the parameters the overlay declares. What it does not prove: overlay contents (whether a gain matches the physical sensor): L2 data from the real board (calibration change class)."
+   ]
+  },
+  {
    "id": "safety",
    "title": "Safety",
    "question": "Does the converter reach its safe state without relying on the CPU? CPU supervision, hardware trips and their declared fault reaction times (ADR 0009).",
@@ -148,6 +157,83 @@
    "criterion": "run_all.sh on stub tests: L0-CAL FAIL or BLOCKED on target: exit 1, later tests not run and listed in the record; L0-CAL PASS, or a run without the bench: they run",
    "conditions": "Host only",
    "source": "`tests/l0/framework_selftest/run.sh`, `tests/run_all.sh`; Core-staging#74",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-10",
+   "tab": "framework",
+   "level": "L0",
+   "title": "A build that fails on a library clone is retried once, then reported BLOCKED",
+   "criterion": "target_harness.flash with a stand-in for pio: a clone that fails once is retried and passes (first log kept as .try1); a clone that fails twice gives BLOCKED; a compile error gives FAIL, without a retry",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/target_harness.py`; Core-staging#131",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-09",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The build refuses a firmware image that MCUboot would refuse at boot",
+   "criterion": "mcuboot_size.py on two signed images of the sizes measured on the CUT: 221,040 B fits, 221,324 B is refused; the usable size of the 0x37800 B slot is 221,184 B (slot minus the trailer sectors and one spare sector)",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `owntech/scripts/mcuboot_size.py`; Core-staging#130",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "tab": "framework",
+   "level": "L0",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/run_all.sh`; Core-staging#74",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-FWK-06",
+   "title": "Test IDs are named by their test level",
+   "criterion": "a catalogue row with an L1- or L2- ID loads; one with a D- or L3- ID fails the catalogue check",
+   "conditions": "host only: scratch copies of tests/common and catalogue.json with one extra row each"
+  },
+  {
+   "id": "L0-FWK-11",
+   "tab": "framework",
+   "level": "L0",
+   "title": "An invalid L0-CAL scope reading is measured again up to 3 times, then BLOCKED",
+   "criterion": "spoc_cal retry with a stand-in measurement: invalid twice then valid gives PASS with 'retried 2 times' in the result; invalid 4 times (1 + 3 retries) gives BLOCKED",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/l0/spoc_cal/run.py`; Core-staging#90, decision in Core-staging#13",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-07",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report script reproduces the pilot report",
+   "criterion": "graduation_report.py on the pilot's trimmed records and facts (Core#176, Staging #31): exit 0; the six sections, Fixes #174, small fix, +30 −3, run 45773042775, campaign 25 / 8 before and 33 / 0 after, 119 covered / 76 gaps, and the 8 L0-CTK rows failing before and passing after",
+   "conditions": "Host only (fixtures in tests/l0/framework_selftest/fixtures/graduation_pilot, no network)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-08",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The graduation report is refused when the gate is not met",
+   "criterion": "graduation_report.py exits 2 with the reason on stderr for: a public call with no matrix row; an own test that does not fail before; a failed labelled run; no labelled run; a feature with no nightly PASS containing it; a platform change with a pass→fail; a calibration change without production data; an unmerged Staging PR",
+   "conditions": "Host only (the pilot fixtures, edited)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/graduation_report.py`; Core-staging#13, #93",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-12",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The harness runs OpenOCD 3.1200.0, wherever PlatformIO installed it",
+   "criterion": "openocd_dir.py on stand-in package folders: 3.1200.0 is picked as tool-openocd@3.1200.0 when tool-openocd holds 3.1200.7, and as tool-openocd when it holds 3.1200.0; without 3.1200.0, tool-openocd; SPOC_OPENOCD_DIR overrides",
+   "conditions": "Host only",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/openocd_dir.py`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0"
   },
@@ -1317,7 +1403,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-PWM-14",
    "title": "Pre-init calls: up-down, PWMx2, dead time, ADC edge",
-   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
+   "criterion": "setModulation(UpDwn): getModulation, UDM 1, PERAR 13600; setSwitchConvention(PWMx2): SWPA 1, the duty on PA9 (chip and scope, 0.25-0.31), the complement less the dead times on PA8 (chip, 0.62-0.69); setDeadTime(200, 50): DTAR ±1 step; setAdcEdgeTrigger(down): getAdcEdgeTrigger",
    "covers": [
     "spin.pwm.setModulation",
     "spin.pwm.getModulation",
@@ -2141,16 +2227,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#40",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/40",
-    "criteria": [
-     "L0-IOM-10.b",
-     "L0-IOM-10.d"
-    ],
-    "note": "slopeCompensation truncates the reset code: (uint32_t)(4096U * set_voltage) / VREF with VREF 2.048f gives 2999 for 1.5 V and 3999 for 2.0 V (1 LSB low); round instead of truncate"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "io",
@@ -2238,15 +2315,7 @@
    ],
    "depth": "signal",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#40",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/40",
-    "criteria": [
-     "L0-IOM-15"
-    ],
-    "note": "usart1SwapRxTx sets SWAP on LPUART1 (PA2/PA3), not on USART1 that usart1Init/ReadChar/WriteChar drive (UartHAL.cpp); TX stays on PB6. The O2 boot hook _swap_usart1_tx_rx (hardware_auto_configuration.cpp) has the same mismatch"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "io",
@@ -2635,16 +2704,7 @@
    ],
    "depth": "effect",
    "tier": "per-PR",
-   "target_tier": "per-PR",
-   "known_failure": {
-    "issue": "#43",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/43",
-    "criteria": [
-     "L0-COM-03.a",
-     "L0-COM-03.b"
-    ],
-    "note": "Rs485Communication::configure() sets the baud rate from the speed, then calls init_usrBaudrate(10625000) again: SPEED_2M and SPEED_5M give 10.625 Mbit/s (BRR 16), measured 2026-12-02"
-   }
+   "target_tier": "per-PR"
   },
   {
    "tab": "communication",
@@ -3468,6 +3528,524 @@
    "criterion": "INFO: seconds from the backup to the write-back, and steps run",
    "tier": "nightly",
    "target_tier": "nightly"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-00",
+   "title": "Shield test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when target_shield exits non-zero without reporting a FAIL itself.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-01",
+   "title": "Shield test firmware builds with the overlay, flashes and answers over SWD",
+   "criterion": "`pio run -e SHD -t upload` exits 0; report magic 0x53484431 read over SWD",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-02",
+   "title": "At boot a shield firmware drives none of the pins its overlay names (bare CUT safety, #41)",
+   "criterion": "every Spin pin of the overlay's legs (PWM, driver, capacitor) neither output nor alternate; HRTIM OENR 0; MUX off",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-03",
+   "title": "initBuck(ALL) configures each leg's pins as the overlay declares, outputs off",
+   "criterion": "per leg (.a LEG1, .b LEG2): driver and capacitor pins outputs at 0; PWM pins alternate; their HRTIM outputs (datasheet AF13) off in OENR",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.initBuck"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-04",
+   "title": "start(leg) raises the leg's driver pin and starts its outputs at the overlay frequency",
+   "criterion": "per leg: driver pin at 1; its HRTIM outputs on, other legs' off; on a direct probe pin (PA9, PB12), default-frequency ±0.5 %",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.start"
+   ],
+   "depth": "signal"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-05",
+   "title": "stop(leg) lowers the driver pin and stops the leg's outputs",
+   "criterion": "per leg: driver pin at 0; its HRTIM outputs off; the direct probe flat",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.power.stop"
+   ],
+   "depth": "signal"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-06",
+   "title": "Each sensor is enabled; its parameters in use and its conversions are the overlay's",
+   "criterion": "per sensor (.01 ... in devicetree order): enableSensor(name, default ADC) returns 0; retrieveStoredConversionType and retrieveStoredParameterValue give the overlay's type and default-* values; convertRawValue at three raw values = raw x default-gain + default-offset (float32, rel. 1e-5) for a linear sensor, the Beta model of the NTC with default-r0/b/rdiv/t0 (±0.01 °C)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "shield.sensors.enableSensor",
+    "shield.sensors.convertRawValue",
+    "shield.sensors.retrieveStoredConversionType",
+    "shield.sensors.retrieveStoredParameterValue"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-07",
+   "title": "NGND switch turnOn / turnOff on its declared pin",
+   "criterion": "INFO when the overlay declares no NGND switch (Twist 1.4.2); Twist 1.2.0 / 1.3.0 in the nightly tier (#111)",
+   "tier": "per-PR",
+   "target_tier": "nightly",
+   "verdict_type": "INFO with Twist 1.4.2"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-08",
+   "title": "Shield module duration",
+   "criterion": "INFO: seconds for flash, steps and scope",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-09",
+   "title": "enableDefault*Sensors() then spin.data.start(): each ADC converts the overlay's default sensors, in order",
+   "criterion": "one boot each (.a enableDefaultTwistSensors or enableDefaultOwnverterSensors, .b enableDefaultSensors): start() returns 0; each ADC's regular sequence (SQR1/SQR2) = the channels of the sensors with that default-adc, in default-order; each channel is its spin-pin's ADC channel in DS12288",
+   "covers": [
+    "shield.sensors.enableDefaultTwistSensors",
+    "shield.sensors.enableDefaultSensors",
+    "shield.sensors.enableDefaultOwnverterSensors"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-10",
+   "title": "setConversionParameters* override the overlay's values: read back and used",
+   "criterion": "per sensor: setConversionParametersLinear(0.25, 3.5) or setConversionParametersNtcThermistor(4700, 3435, 4700, 300); retrieveStoredParameterValue returns them; convertRawValue at three raw values uses them (same formulas as L0-SHD-06)",
+   "covers": [
+    "shield.sensors.setConversionParametersLinear",
+    "shield.sensors.setConversionParametersNtcThermistor"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-11",
+   "title": "Getters after initBuck(ALL): frequency, minimum frequency, period, duty limits",
+   "criterion": "getFrequency = default-frequency; getFrequencyMin = min-frequency; per leg getPeriod = PERxR = fHRTIM x 32 / 2^CKPSC / f (/2 in UpDwn, RM0440); duty limits 0.1..0.9 (setDutyCycle docs), raw = limit x period",
+   "covers": [
+    "shield.power.getFrequency",
+    "shield.power.getFrequencyMin",
+    "shield.power.getPeriod",
+    "shield.power.getDutyCycleMax",
+    "shield.power.getDutyCycleMaxRaw",
+    "shield.power.getDutyCycleMin",
+    "shield.power.getDutyCycleMinRaw"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-12",
+   "title": "setDutyCycle / setDutyCycleRaw: compare register and duty on the pins",
+   "criterion": "per leg CMP1xR = 0.3 x period; on the direct probes output 1 duty 0.3 and output 2 duty 0.7, each minus the overlay dead time, ±0.01; setDutyCycleRaw(0.25 x period) writes CMP1",
+   "covers": [
+    "shield.power.setDutyCycle",
+    "shield.power.setDutyCycleRaw"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-13",
+   "title": "Duty limits: set, read back, clamp",
+   "criterion": "setDutyCycleMax(0.8) / Min(0.2) / MaxRaw(0.7 x period) / MinRaw(0.4 x period) read back as float and raw; a duty beyond the limit writes the limit to CMP1",
+   "covers": [
+    "shield.power.setDutyCycleMax",
+    "shield.power.setDutyCycleMin",
+    "shield.power.setDutyCycleMaxRaw",
+    "shield.power.setDutyCycleMinRaw"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-14",
+   "title": "setTriggerValue writes the leg's ADC trigger compare",
+   "criterion": "per leg CMP3xR = 0.25 x period",
+   "covers": [
+    "shield.power.setTriggerValue"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-15",
+   "title": "setAdcDecim sets the leg's ADC trigger post-scaler",
+   "criterion": "setAdcDecim(LEG1, 4): ADC1R.AD1TAC3 1 and ADCPS1.AD1PSC 3 (RM0440)",
+   "covers": [
+    "shield.power.setAdcDecim"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-16",
+   "title": "setPhaseShift resets the leg's timer on the master compare",
+   "criterion": "setPhaseShift(LEG2, 180): RSTCR MSTCMP2 1, MSTPER 0; MCMP2R = MPER / 2 (RM0440)",
+   "covers": [
+    "shield.power.setPhaseShift"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-17",
+   "title": "setFrequency: getter, period, duty kept, pins",
+   "criterion": "setFrequency(100 kHz): getFrequency 100000; PERxR = getPeriod per RM0440; CMP1 = 0.3 x new period; 100 kHz ±0.5 % on the direct probes",
+   "covers": [
+    "shield.power.setFrequency"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-18",
+   "title": "Capacitor switch: connect / disconnect on the declared pin",
+   "criterion": "per leg: connectCapacitor drives capa-pin-num low, disconnectCapacitor high",
+   "covers": [
+    "shield.power.connectCapacitor",
+    "shield.power.disconnectCapacitor"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-19",
+   "title": "Driver switch: connect / disconnect on the declared pin",
+   "criterion": "per leg: connectDriver drives driver-pin-num high (driver ON), disconnectDriver low (driver OFF, Power.h)",
+   "covers": [
+    "shield.power.connectDriver",
+    "shield.power.disconnectDriver"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-20",
+   "title": "initBoost / initMode / initBuck set the leg's switch convention",
+   "criterion": "duty 0.3 on LEG1: PA9 (TA2) 0.7 - dead time after initBuck and initMode(PWMx1), 0.3 - dead time after initBoost and initMode(PWMx2), ±0.01",
+   "covers": [
+    "shield.power.initBoost",
+    "shield.power.initMode"
+   ],
+   "depth": "signal",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-21",
+   "title": "setDeadTime writes the dead-time register",
+   "criterion": "setDeadTime(LEG1, 200, 300): DTAR rising / falling = ns / (tHRTIM / 8 x 2^DTPRSC) (RM0440); the probes check dead time nightly (L0-PWM-20)",
+   "covers": [
+    "shield.power.setDeadTime"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts; L0-SHD-22: CUT DAC1 (PA4) routed to MUX ch1, joined to ch2 by the TP1-TP3 wire, ch2 on the sensor pin, one sensor per ADC per boot, ADC triggers decimated by 10",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-22",
+   "title": "An injected voltage comes back through the four sensor read paths",
+   "criterion": "per sensor with a default ADC (.01 ... in devicetree order), alone on its ADC: DAC codes 1024 and 3072 injected on its pin; getRawValues mean = the code ±(30 mV + 3 %); getValues, peekLatestValue, getLatestValue within that band converted with the overlay's parameters; dataValid DATA_IS_OK; pins the MUX cannot reach: INFO no-injection-path",
+   "covers": [
+    "shield.sensors.getRawValues",
+    "shield.sensors.getValues",
+    "shield.sensors.peekLatestValue",
+    "shield.sensors.getLatestValue",
+    "shield.sensors.triggerTwistTempMeas"
+   ],
+   "depth": "accuracy",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "shield",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env SHD (tests/firmware/shield, a step executor over shield.power / shield.sensors / shield.ngnd, built once per overlay: env SHD Twist 1.4.2, env SHD_OWN Ownverter 1.1.0 (IDs .own...)); GPIO and HRTIM OENR registers read over SWD; direct probes CH2 = PA9 and CH3 = PB12, MUX off; expected values from .pio/build/SHD/zephyr/zephyr.dts",
+   "source": "`tests/l0/target_shield/run.py`, `tests/firmware/shield/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-SHD-23",
+   "title": "setOwnverterTempMeas selects the thermistor on the temperature mux pins",
+   "criterion": "Ownverter overlays: after enableDefaultOwnverterSensors, mux-spin-pin-1/2 at (1, 0) for TEMP_1, (0, 1) for TEMP_2, (1, 1) for TEMP_3 (Sensors.h); INFO for other overlays",
+   "covers": [
+    "shield.sensors.setOwnverterTempMeas"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-00",
+   "title": "Interdependency test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when target_interdep exits non-zero without reporting a FAIL itself.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-01",
+   "title": "Interdependency test firmware builds and flashes over the ST-Link",
+   "criterion": "`pio run -e IDP -t upload` exits 0",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "spin.pwm.setFrequency",
+    "task.createCritical",
+    "task.startCritical"
+   ],
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-02",
+   "title": "Before setFrequency, the critical task runs at its period and gets every conversion",
+   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-03",
+   "title": "setFrequency does not silently change a running critical task's period",
+   "criterion": "period after setFrequency ±1 % of createCritical's (contract met by #101's options R1 and R2) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "known_failure": {
+    "issue": "#101",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "criteria": [
+     "L0-IDP-03.a",
+     "L0-IDP-03.b",
+     "L0-IDP-03.c"
+    ],
+    "note": "With source_hrtim the master repetition is computed once at createCritical and setFrequency never recomputes it: the task period becomes repetition x the new PWM period. What should happen is #101's decision"
+   }
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-04",
+   "title": "After setFrequency, every conversion still reaches the critical task",
+   "criterion": "values per run = measured period x new PWM frequency ±5 % (not judged for .c: a run holds more than a channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "known_failure": {
+    "issue": "#101",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "criteria": [
+     "L0-IDP-04.e"
+    ],
+    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and the count read from the DMA position wraps: conversions are lost silently"
+   }
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-05",
+   "title": "HRTIM master period and repetition after setFrequency",
+   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
   },
   {
    "id": "L0-ALC-00",
