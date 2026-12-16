@@ -276,4 +276,21 @@ else
     line L0-FWK-12 FAIL "the harness picks OpenOCD 3.1200.0 by its version" "3.1200.0 found as tool-openocd or tool-openocd@3.1200.0; SPOC_OPENOCD_DIR wins" "$fwk12"
     rc=1
 fi
+# L0-FWK-13: the record's layout, on the result lines of PR #182's campaign: the coverage matrix before the results,
+# one section per catalogue tab (plain paragraph, criteria count, log files), the calls by module last.
+fx="$repo/tests/l0/framework_selftest/fixtures/record_pr182"
+work=$(mktemp -d)
+camp="$work/out/2026-12-16_3f795ef_082051_jvHDuJ"
+mkdir -p "$camp" && cp "$fx"/*.log "$camp/"
+python3 "$repo/tests/common/coverage.py" render --campaigns "$work/out" --write "$camp" >/dev/null 2>&1
+python3 "$repo/tests/common/make_record.py" --out "$camp" --levels L0 "$camp"/*.log >/dev/null 2>&1
+fwk13=$(python3 "$repo/tests/l0/framework_selftest/check_record_layout.py" "$camp/record.md" "$repo/tests/catalogue.json" "$fx" 2>&1 | tail -1)
+rm -rf "$work"
+if [ "$fwk13" = ok ]; then
+    line L0-FWK-13 PASS "the record's layout (PR #182's campaign)" "matrix, results by tab (paragraph, count, logs), calls by module last" "as expected"
+else
+    line L0-FWK-13 FAIL "the record's layout (PR #182's campaign)" "matrix, results by tab (paragraph, count, logs), calls by module last" "$fwk13"
+    rc=1
+fi
+
 exit $rc
