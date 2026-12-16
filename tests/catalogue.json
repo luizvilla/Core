@@ -1586,7 +1586,7 @@
    "tab": "task_data",
    "level": "L0",
    "title": "createCritical refuses what TaskAPI.h refuses, and redefines a stopped task",
-   "criterion": "-1 for nullptr, for 102 us on source_hrtim (not a multiple of the 5 us PWM period) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
+   "criterion": "-1 for nullptr, for 7 us on source_hrtim (the nearest whole PWM period, 5 us, is more than 5 % off: ADR 0019) and while the task runs; 0 after stopCritical with source_tim6 200 us, which then runs at 5000 runs/s ±1 % (ranges per source: L0-CTK-02/03)",
    "source": "`tests/l0/target_task_data/run.py`, `tests/firmware/task_data/main.cpp`",
    "status": "implemented",
    "conditions": "SPOC bench, bare CUT flashed with env TKD (tests/firmware/task_data, a step executor over task and spin.data); returns, run and loop counters, ADC1/ADC2 and NVIC registers read over SWD; DAC2 drives PA6 (pin 34)",
@@ -3305,6 +3305,224 @@
    "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target --nightly",
+   "depth": "effect",
+   "tier": "nightly",
+   "target_tier": "nightly",
+   "id": "L0-NVS-17",
+   "title": "Calibration metadata stored with the parameters: origin, date, sensor name",
+   "criterion": "storeParametersInMemory(V_HIGH, user, date) returns 0; getCalibrationStatus 1 (STORED), getCalibrationOrigin 2, getCalibrationDate the date; getDefaultParameterValue the devicetree gain 0x3cf57710 and offset 0; key 0x0519 holds the 32 bytes calibration_metadata.h documents (format 1, origin, date LE, \"V_HIGH\")",
+   "covers": [
+    "shield.sensors.storeParametersInMemory",
+    "shield.sensors.getCalibrationStatus",
+    "shield.sensors.getCalibrationOrigin",
+    "shield.sensors.getCalibrationDate",
+    "shield.sensors.getDefaultParameterValue"
+   ],
+   "status_note": "Written 2026-12-11 (calibration metadata, beside the conversion parameters); not yet run on the CUT"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env NVS (tests/firmware/metadata_nvs, a step executor over spin.metaData, the conversion-parameter store/retrieve calls and nvs_storage; Twist shield config for shield.sensors); return values and bytes read over SWD; NVS partition backed up first and written back at the end",
+   "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "depth": "effect",
+   "tier": "nightly",
+   "target_tier": "nightly",
+   "id": "L0-NVS-18",
+   "title": "After a reset, a calibration naming its sensor is used, with its origin and date",
+   "criterion": "status 1, origin 2, the date; V_HIGH converts with the stored gain and offset (bit-exact)",
+   "covers": [
+    "shield.sensors.getCalibrationStatus",
+    "shield.sensors.getCalibrationOrigin",
+    "shield.sensors.getCalibrationDate"
+   ],
+   "status_note": "Written 2026-12-11 (calibration metadata, beside the conversion parameters); not yet run on the CUT"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env NVS (tests/firmware/metadata_nvs, a step executor over spin.metaData, the conversion-parameter store/retrieve calls and nvs_storage; Twist shield config for shield.sensors); return values and bytes read over SWD; NVS partition backed up first and written back at the end",
+   "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "depth": "effect",
+   "tier": "nightly",
+   "target_tier": "nightly",
+   "id": "L0-NVS-19",
+   "title": "A calibration without metadata (stored before it existed, e.g. factory) is still used",
+   "criterion": "metadata key deleted, reset: status 2 (STORED_NO_METADATA), origin 0, date 0; V_HIGH converts with the stored values",
+   "covers": [
+    "shield.sensors.getCalibrationStatus"
+   ],
+   "status_note": "Written 2026-12-11 (calibration metadata, beside the conversion parameters); not yet run on the CUT"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env NVS (tests/firmware/metadata_nvs, a step executor over spin.metaData, the conversion-parameter store/retrieve calls and nvs_storage; Twist shield config for shield.sensors); return values and bytes read over SWD; NVS partition backed up first and written back at the end",
+   "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "depth": "effect",
+   "tier": "nightly",
+   "target_tier": "nightly",
+   "id": "L0-NVS-20",
+   "title": "A calibration made for another sensor (moved channel) is not used",
+   "criterion": "a metadata entry naming V1_LOW written on V_HIGH's channel (0x0519), reset: status 3 (SENSOR_MISMATCH); V_HIGH converts with the devicetree values; the parameters entry 0x0219 is left in NVS",
+   "covers": [
+    "shield.sensors.getCalibrationStatus"
+   ],
+   "status_note": "Written 2026-12-11 (calibration metadata, beside the conversion parameters); not yet run on the CUT"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env NVS (tests/firmware/metadata_nvs, a step executor over spin.metaData, the conversion-parameter store/retrieve calls and nvs_storage; Twist shield config for shield.sensors); return values and bytes read over SWD; NVS partition backed up first and written back at the end",
+   "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
+   "depth": "effect",
+   "tier": "nightly",
+   "target_tier": "nightly",
+   "id": "L0-NVS-21",
+   "title": "forgetParametersInMemory: parameters and metadata gone, devicetree values after a reset",
+   "criterion": "forgetParametersInMemory(V_HIGH) returns 0; keys 0x0219 and 0x0519 read < 0; after a reset status 0 (DEVICETREE) and the devicetree values",
+   "covers": [
+    "shield.sensors.forgetParametersInMemory",
+    "shield.sensors.getCalibrationStatus"
+   ],
+   "status_note": "Written 2026-12-11 (calibration metadata, beside the conversion parameters); not yet run on the CUT"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "campaign runner",
+   "status": "implemented",
+   "status_note": "Infrastructure fallback",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-00",
+   "title": "Calibration metadata host test failure before a reported criterion must fail the campaign",
+   "criterion": "Reported only when the build or the test stops before its criteria.",
+   "reports_only_failures": true
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-01",
+   "title": "An entry encodes to the documented 32-byte layout",
+   "criterion": "format 1, origin, two bytes 0, date little endian, name NUL-padded to 24; nothing written past 32 bytes"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-02",
+   "title": "A decoded entry gives back what was encoded",
+   "criterion": "origin, date and name equal"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-03",
+   "title": "Encode refuses a small buffer, an unknown origin, an empty or too long name",
+   "criterion": "-1 for each"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-04",
+   "title": "Decode refuses another size, another format, an unknown origin, a name without NUL or empty",
+   "criterion": "-1 for each"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-05",
+   "title": "A calibration stored before the metadata existed (factory) is applied",
+   "criterion": "parameters found, no metadata: STORED_NO_METADATA, applied"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-06",
+   "title": "A calibration whose metadata names the channel's sensor is applied",
+   "criterion": "STORED, applied"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-07",
+   "title": "A calibration made for another sensor (moved channel) is not applied",
+   "criterion": "SENSOR_MISMATCH, not applied; also with no sensor on the channel"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-08",
+   "title": "On a shared channel, a name among its sensors is accepted",
+   "criterion": "TEMP_SENSOR_1 and TEMP_SENSOR_2 accepted on their shared channel; a prefix of a name refused"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "Host only: calibration_metadata.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/calibration_metadata/test_calibration_metadata.cpp`, `zephyr/modules/owntech_spin_api/zephyr/src/data/calibration_metadata.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-11 (calibration metadata)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-CMD-09",
+   "title": "Nothing stored, another version or an unreadable entry: the devicetree's values",
+   "criterion": "-1 and -4 DEVICETREE, -2 OTHER_VERSION, -3 and unreadable metadata UNREADABLE; none applied"
+  },
+  {
+   "tab": "nvs",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env NVS (tests/firmware/metadata_nvs, a step executor over spin.metaData, the conversion-parameter store/retrieve calls and nvs_storage; Twist shield config for shield.sensors); return values and bytes read over SWD; NVS partition backed up first and written back at the end",
+   "source": "`tests/l0/target_metadata_nvs/run.py`, `tests/firmware/metadata_nvs/main.cpp`, `docs/spin_metaDataAPI.md`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target --nightly",
    "id": "L0-NVS-14",
    "title": "Module duration",
    "criterion": "INFO: seconds from the backup to the write-back, and steps run",
@@ -3727,7 +3945,7 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3739,7 +3957,7 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
@@ -3758,13 +3976,13 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-02",
    "title": "Before setFrequency, the critical task runs at its period and gets every conversion",
-   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -3772,62 +3990,131 @@
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-03",
-   "title": "setFrequency does not silently change a running critical task's period",
-   "criterion": "period after setFrequency ±1 % of createCritical's (contract met by #101's options R1 and R2) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "title": "setFrequency keeps a running critical task's period within half a PWM period, or refuses and keeps it",
+   "criterion": "accepted (.a .b .d .e .g): period after setFrequency within half a new PWM period of createCritical's, +1 % measurement; refused (.c .f .h): period unchanged ±1 % (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
-   "depth": "effect",
-   "known_failure": {
-    "issue": "#101",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
-    "criteria": [
-     "L0-IDP-03.a",
-     "L0-IDP-03.b",
-     "L0-IDP-03.c"
-    ],
-    "note": "With source_hrtim the master repetition is computed once at createCritical and setFrequency never recomputes it: the task period becomes repetition x the new PWM period. What should happen is #101's decision"
-   }
+   "depth": "effect"
   },
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-04",
    "title": "After setFrequency, every conversion still reaches the critical task",
-   "criterion": "values per run = measured period x new PWM frequency ±5 % (not judged for .c: a run holds more than a channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "values per run = measured period x the PWM frequency the master period gives ±5 % (judged where one run fits a 32-value channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect",
    "known_failure": {
-    "issue": "#101",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/101",
+    "issue": "#180",
+    "url": "https://github.com/owntech-foundation/Core-staging/issues/180",
     "criteria": [
      "L0-IDP-04.e"
     ],
-    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and the count read from the DMA position wraps: conversions are lost silently"
+    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and conversions are lost silently. ADR 0019 refuses such a change (#180, second part)"
    }
   },
   {
    "tab": "task_data",
    "level": "L0",
-   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, HRTIM MPER/MREP read over SWD; one boot per case",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
    "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-05",
    "title": "HRTIM master period and repetition after setFrequency",
-   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz)",
+   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-06",
+   "title": "setFrequency returns 0 when done and a code for each reason it refuses",
+   "criterion": "0 for .a .b .d .e .g; -1 below the minimum frequency (.f); -2 task period beyond the 5 % tolerance (.h); -3 more than 256 PWM periods with source_hrtim (.c) (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "spin.pwm.setFrequency"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-07",
+   "title": "A refused setFrequency changes nothing",
+   "criterion": "MPER and MREP equal to their values before the call (.c .f .h) (ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-08",
+   "title": "createCritical takes the nearest whole number of PWM periods, counted in clock ticks",
+   "criterion": "one boot each, setFrequency then createCritical(source_hrtim): .a 250 kHz 100 us, .b 300 kHz 100 us, .c 300 kHz 99 us: returns 0 and the period is within half a PWM period of the request +1 %; .d 200 kHz 7 us (29 % off): refused (#175, ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "task.createCritical"
+   ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-09",
+   "title": "setFrequency sets the HRTIM master period to the nearest count",
+   "criterion": "MPER = 32 x 170 MHz / f rounded to the nearest, ±1 (.a .b .g after createCritical; .ca .cb .cc before it) (#178)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-10",
+   "title": "task.getCriticalPeriodUs() gives the real period of the critical task",
+   "criterion": "getter = measured period ±1 % after each setFrequency (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz) (ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect",
+   "covers": [
+    "task.getCriticalPeriodUs"
+   ]
   },
   {
    "id": "L0-ALC-00",
@@ -4935,6 +5222,90 @@
    "criterion": "NVS entry erased, reboot: armed, comparator DAC back to the devicetree code (the CUT keeps no test calibration)",
    "tier": "nightly",
    "target_tier": "nightly"
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0 --target",
+   "source": "Core-staging#173; `tests/l0/spoc_trip/run.py` (run_core_safety), `zephyr/modules/owntech_safety_api/zephyr/src/safety_thingset.c`",
+   "id": "L0-TRP-08",
+   "title": "The latched fault is read and cleared over Core's ThingSet group Safety, without a power cycle",
+   "criterion": "on the first comparator case that passed (.<board>.a-d): a) ?Safety rFault is the test firmware's fault sentence and names the sensor, rClearRefusedUntilReboot false; b) !Safety/xClearFault with the PWM off and the pin 20 mV past its threshold returns -1, rClearResult \"refused: the cause is still there (<fault>) ...\", fault still latched; c) with the pin back at its start level it returns 0, \"cleared\", rFault \"no fault\"; d) PWM on again: armed, outputs on, no fault",
+   "conditions": "SPOC bench: CUT Spin with SAFETY_L0_TWIST (production Twist 1.4.2 allocation + reserved DAC2_CH1), SAFETY_L0_OWNVERTER or SAFETY_L0_INVERTED (Twist 1.4.2 with I1_LOW at gain -0.005, offset +10: its high-bound comparator trips on a falling pin, issue luizvilla/Core#43), MUX Spin Core-MUX mux-injector fe04fe3, MHO984; TP1-TP3 wired (stimulus), injector on TP5 (holds), TP5-TP7 wired for cases that hold two pins; PWM 200 kHz on the manifest legs, set up as shield.power does from the devicetree since 2026-11-20 (up-down, ADC trigger at 0.06 x period; left-aligned with the ADCs on the HRTIM master period before), control task 100 us",
+   "variants": [
+    "twist",
+    "ownverter",
+    "twist_inverted"
+   ],
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "covers": [
+    "safety.getFaultDescription",
+    "safety.clearFault",
+    "safety.rebootRequired"
+   ]
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "conditions": "Host only: safety_clear_text.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/safety_clear_text/test_safety_clear_text.cpp`, `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_clear_text.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-SCL-01",
+   "title": "A clear that worked is answered \"cleared\"",
+   "criterion": "rc 0 with a fault latched: \"cleared\"; with no fault (or none given): \"no fault to clear\""
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "conditions": "Host only: safety_clear_text.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/safety_clear_text/test_safety_clear_text.cpp`, `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_clear_text.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-SCL-02",
+   "title": "A clear refused because a PWM output is on says to turn the PWM off first",
+   "criterion": "rc -1, outputs on: starts \"refused:\", names the enabled PWM output, says \"turn the PWM off, then clear\""
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "conditions": "Host only: safety_clear_text.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/safety_clear_text/test_safety_clear_text.cpp`, `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_clear_text.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-SCL-03",
+   "title": "A clear refused because the cause is still there gives the fault's text",
+   "criterion": "rc -1, limit still exceeded: starts \"refused:\", \"the cause is still there\", the latched fault's sentence, \"bring it back inside its limit, then clear\""
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "conditions": "Host only: safety_clear_text.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/safety_clear_text/test_safety_clear_text.cpp`, `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_clear_text.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-SCL-04",
+   "title": "A clear refused until a reboot says a reset or power cycle clears it",
+   "criterion": "rc -2: starts \"refused until a reboot\", the fault's sentence, \"reset or power-cycle the board\""
+  },
+  {
+   "tab": "safety",
+   "level": "L0",
+   "conditions": "Host only: safety_clear_text.c built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/safety_clear_text/test_safety_clear_text.cpp`, `zephyr/modules/owntech_safety_api/zephyr/public_api/safety_clear_text.h`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-15 (Core-staging#173)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-SCL-05",
+   "title": "The answer never overruns its buffer",
+   "criterion": "a 10-byte buffer holds 9 characters and a NUL, the bytes after it untouched, the full length returned; NULL buffer or size 0: -1"
   },
   {
    "tab": "safety",
