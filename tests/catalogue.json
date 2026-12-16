@@ -2380,7 +2380,7 @@
    "harness": "tests/run_all.sh --l0 --target --nightly",
    "id": "L0-IOM-22",
    "title": "Loopback: encoder count follows quadrature edges",
-   "criterion": "PB4 to PC6 (MUX ch1-ch2) and PA15 to PC7 (ch3-ch4); TIM3 started; 100 quadrature cycles, A leading then B leading: getIncrementalEncoderValue(TIMER3) moves by ±400, then back by the same amount. .a with the index PD2 pulled down over SWD; .b INFO with it unconnected (Core pulls it up, so the count resets every cycle)",
+   "criterion": "PB4 to PC6 (MUX ch1-ch2) and PA15 to PC7 (ch3-ch4); TIM3 started; 100 quadrature cycles, A leading then B leading: getIncrementalEncoderValue(TIMER3) moves by ±400, then back by the same amount. .a with the index PD2 pulled down over SWD; .b with it unconnected: Core pulls the index down, so the count follows the edges (#78)",
    "covers": [
     "spin.timer.getIncrementalEncoderValue",
     "spin.timer.startLogIncrementalEncoder"
