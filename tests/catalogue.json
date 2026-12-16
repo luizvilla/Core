@@ -6,6 +6,7 @@
    "id": "framework",
    "title": "Framework",
    "question": "Does the test framework itself work: runner, record, review page and control center, without hardware?",
+   "plain": "The tests are only useful if the test tools work. These checks run the runner, the record, the review page and the catalogue on stub data, on the PC, without a board.",
    "notes": [
     "Run `tests/run_all.sh --l0`. The review page needs `.venv`: `python3 -m venv .venv && .venv/bin/pip install -r tests/requirements.txt`."
    ]
@@ -14,6 +15,7 @@
    "id": "target",
    "title": "On target",
    "question": "Can a test firmware be built, flashed and read over SWD on a Spin?",
+   "plain": "Every bench test flashes a firmware on the CUT and reads it back over SWD. These checks build a small firmware, flash it through the ST-Link and read its memory, so that a broken link is not taken for a broken Core.",
    "notes": [
     "On-target tests run through an ST-Link: `tests/run_all.sh --l0 --target`. They reflash the Spin on the ST-Link: flash its usual firmware again afterwards. Without `--target` they report BLOCKED."
    ]
@@ -22,6 +24,7 @@
    "id": "bench",
    "title": "SPOC bench",
    "question": "Is the SPOC bench fit to judge a test: dividers trimmed, scope readings steady, gain and skew recorded?",
+   "plain": "A bench measurement is only trusted if the bench itself is right. Before the other tests, L0-CAL checks the voltage dividers, the scope readings, the channel gains and the skew between channels. If it fails, the campaign stops and no other result counts.",
    "notes": [
     "SPOC tests run on the SPOC bench only when asked: `tests/run_all.sh --l0 --target`, or the test's own `run.sh --run`. CUT on Core-CUT, MUX on Core-MUX, MHO984 on USB: `bash tests/common/spoc_preflight.sh`."
    ]
@@ -30,6 +33,7 @@
    "id": "timing",
    "title": "Timing",
    "question": "How many cycles do the Core API hot-path calls and the critical task cost on the Spin, and did a change make them slower?",
+   "plain": "A change can make Core slower without breaking anything. These checks count the CPU cycles of the most used calls and of the critical task on the Spin, and compare them with a reference run of main.",
    "notes": [
     "On-target, like the On target tab: `tests/run_all.sh --l0 --target` or `tests/l0/target_timing/run.sh --run`. Verdicts are INFO until `tests/l0/target_timing/reference.json` holds a reference run; then a row regresses when its mean exceeds the reference by more than max(10 %, 3σ) + 50 cycles (Core-staging#35). The reference run on main and pre-zephyr-4.4: `tests/l0/target_timing/reference_run.sh`."
    ]
@@ -38,6 +42,7 @@
    "id": "pwm",
    "title": "PWM",
    "question": "Does every spin.pwm (PwmHAL) call do what its documentation says, on the registers, on the pins and on the scope? (API regression suite, Core-staging#35/#38)",
+   "plain": "The PWM calls drive the power switches, so a wrong setting can damage a converter. A test firmware makes each spin.pwm call; the PC then reads the HRTIM registers, samples the pins and measures the signals on the scope, and compares them with the documentation.",
    "notes": [
     "One firmware for the module (env PWM, tests/firmware/pwm): the host commands steps over SWD and judges the HRTIM registers it reads itself, the pins sampled on the chip and the scope through the SPOC MUX (CH1 and CH4, the two independent nodes, #5). On-target: `tests/run_all.sh --l0 --target`. Supervised rows (hand-held probes until #16) need `--supervised` and run only on Luiz's computer.",
     "Known failures (catalogue `known_failure`) fail on main and on the baseline: reported as known, they do not fail the campaign (#35). L0-HRI (Core#172) belongs to this module."
@@ -47,6 +52,7 @@
    "id": "task_data",
    "title": "Task and Data",
    "question": "Does every task (TaskAPI) and spin.data (DataAPI) call do what its documentation says, on the chip? (API regression suite, Core-staging#35/#39)",
+   "plain": "The critical task and the ADC data are the core of every control loop. A test firmware makes each task and spin.data call; the PC reads the return values, the task counters and the ADC registers, and checks the task period on a pin.",
    "notes": [
     "One firmware for the module (env TKD, tests/firmware/task_data): the host commands steps over SWD and judges the returns, the run and loop counters, and the ADC and NVIC registers it reads itself. Folded in with their IDs: L0-CTK (createCritical range, task period on PA6), L0-ADD (dispatch under the critical task), L0-PAD (pin-to-ADC map); task timing and hot-path cost are L0-TIM (Timing tab). On-target: `tests/run_all.sh --l0 --target`.",
     "The critical task is a zero-latency interrupt: no kernel call inside it (L0-TKD-05, docs/task_introduction.md). Known failures (catalogue `known_failure`) fail on main: reported as known, they do not fail the campaign (#35)."
@@ -56,6 +62,7 @@
    "id": "io",
    "title": "IO",
    "question": "Does every spin.gpio, spin.led, spin.dac, spin.comp, spin.timer and spin.uart call do what its documentation says, on the registers, on the pins and on the scope? (API regression suite, Core-staging#35/#40)",
+   "plain": "The small peripherals (GPIO, LED, DAC, comparator, timers, UART) are used by most applications. A test firmware makes each call; the PC reads the registers and, for the outputs, measures the pin on the scope.",
    "notes": [
     "One firmware for the module (env IO, tests/firmware/io): the host commands steps over SWD and judges the registers it reads itself and the scope through the SPOC MUX (CH1). On-target: `tests/run_all.sh --l0 --target`. L0-DAC (communication.analog, Core#168) is folded in under its IDs L0-DAC-03..06.",
     "Loopback rows (readPin, UART TX->RX, encoder count, comparator: L0-IOM-20..23) need wires between CUT pins: supervised with hand-held wires (`--supervised`, Luiz's computer) until #16's switchable wires exist; they BLOCK unattended. Gap rows (status Blocked) list what the bench cannot check, with the reason."
@@ -64,12 +71,14 @@
   {
    "id": "communication",
    "title": "Communication",
-   "question": "Do the communication calls (RS485, analog bus, synchronisation) do what their headers say?"
+   "question": "Do the communication calls (RS485, analog bus, synchronisation) do what their headers say?",
+   "plain": "Two boards often work together through RS485, the analog bus or the synchronisation line. A test firmware makes each communication call and the PC checks the registers and the signals it can see."
   },
   {
    "id": "nvs",
    "title": "MetaData / NVS",
    "question": "Do the spin.metaData calls and the NVS store/retrieve paths do what their documentation says, in the same boot, after a reset and after a reflash? (API regression suite, Core-staging#35/#42)",
+   "plain": "Calibration values and board data are kept in flash memory and must survive a reset and a new firmware. A test firmware stores and reads them back in the same boot, after a reset and after a reflash.",
    "notes": [
     "One firmware for the module (env NVS, tests/firmware/metadata_nvs): the host commands steps over SWD and judges the return codes and the bytes read back. Nightly tier: `tests/run_all.sh --l0 --target --nightly` (two firmwares, three flashes); without `--nightly` the module reports BLOCKED.",
     "The CUT's NVS partition (0x0807F000, 4 kB) is shared with sensor calibration and safety thresholds: the module backs it up over SWD before writing and writes the same bytes back at the end (L0-NVS-13). Safety threshold store/retrieve is a gap pending the Safety API graduation (#35)."
@@ -79,6 +88,7 @@
    "id": "shield",
    "title": "Shield",
    "question": "Does the Shield API drive and convert what a shield's overlay declares, on a real chip? (L0 Shield module, Core-staging#103/#106; the chain, not the values)",
+   "plain": "A shield declares its sensors and power outputs in its overlay. These checks build the test firmware for each shield and verify that the Shield API drives and converts what the overlay declares, on a real chip.",
    "notes": [
     "One firmware for the module (env SHD, tests/firmware/shield), built with the shield of platformio.ini (Twist 1.4.2): the host commands steps over SWD and judges pins, HRTIM registers, the direct probes (MUX off) and return values. Expected values come from the build's compiled devicetree. Every result line names the overlay.",
     "What L0 proves: the API drives the pins and converts with the parameters the overlay declares. What it does not prove: overlay contents (whether a gain matches the physical sensor): L2 data from the real board (calibration change class)."
@@ -88,6 +98,7 @@
    "id": "safety",
    "title": "Safety",
    "question": "Does the converter reach its safe state without relying on the CPU? CPU supervision, hardware trips and their declared fault reaction times (ADR 0009).",
+   "plain": "A converter must go to its safe state when something goes wrong, even when the CPU is stuck. These checks trip the hardware limits on purpose, measure how long the outputs take to turn off, and check the fault records and the supervision of the CPU.",
    "notes": [
     "On-target tests run on a bare Spin through an ST-Link: `tests/run_all.sh --l0 --target`, or the test's own `run.sh --run`. They reflash the board: flash env USB again before a bench session."
    ]
@@ -234,6 +245,17 @@
    "criterion": "openocd_dir.py on stand-in package folders: 3.1200.0 is picked as tool-openocd@3.1200.0 when tool-openocd holds 3.1200.7, and as tool-openocd when it holds 3.1200.0; without 3.1200.0, tool-openocd; SPOC_OPENOCD_DIR overrides",
    "conditions": "Host only",
    "source": "`tests/l0/framework_selftest/run.sh`, `tests/common/openocd_dir.py`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0"
+  },
+  {
+   "id": "L0-FWK-13",
+   "tab": "framework",
+   "level": "L0",
+   "title": "The campaign record puts the coverage matrix first, the results by type of test and the calls by module last",
+   "criterion": "coverage.py render and make_record.py on the result lines of PR #182's campaign: sections Setup, Verdicts, API coverage matrix, Results, Calls by module, in this order; no Test cases or Raw data section; under Results one section per catalogue tab, in the catalogue's order, each with the tab's plain paragraph; the criteria counts of the sections add up to the result lines; every log listed once",
+   "conditions": "Host only (fixture tests/l0/framework_selftest/fixtures/record_pr182)",
+   "source": "`tests/l0/framework_selftest/run.sh`, `tests/l0/framework_selftest/check_record_layout.py`, `tests/common/make_record.py`, `tests/common/coverage.py`",
    "status": "implemented",
    "harness": "tests/run_all.sh --l0"
   },
