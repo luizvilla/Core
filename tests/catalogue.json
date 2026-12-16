@@ -1557,6 +1557,24 @@
    "target_tier": "per-PR"
   },
   {
+   "tab": "pwm",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env PWM (tests/firmware/pwm, a step executor over spin.pwm); HRTIM registers read over SWD",
+   "source": "`tests/l0/target_pwm/run.py`, `tests/firmware/pwm/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-PWM-23",
+   "title": "Up-down unit, zero phase shift: still reset by the master period",
+   "criterion": "Fresh boot per frequency, setFrequency then PWMC up-down, initUnit(PWMA), initUnit(PWMC), setPhaseShift(PWMC, 90), setPhaseShift(PWMC, 0): RSTCR MSTPER 1 and MSTCMP2 0 after initUnit and after the zero shift. .a 100 kHz (even master period, control), .b 101 kHz and .c 300 kHz (odd master period: the driver's rounded-frequency check fails, #81)",
+   "covers": [
+    "spin.pwm.setPhaseShift",
+    "spin.pwm.setModulation"
+   ],
+   "depth": "effect",
+   "tier": "per-PR",
+   "target_tier": "per-PR"
+  },
+  {
    "id": "L0-TKD-00",
    "tab": "task_data",
    "level": "L0",

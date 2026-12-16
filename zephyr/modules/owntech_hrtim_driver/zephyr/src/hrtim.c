@@ -1358,12 +1358,29 @@ void hrtim_phase_shift_set(hrtim_tu_number_t tu_number, uint16_t shift)
     else
     { 
         /* Handle cases where phase shift is 0 */
-        uint32_t master_freq = timerMaster.pwm_conf.frequency;
-        uint32_t local_tu_freq = tu_channel[tu_number]->pwm_conf.frequency;
         hrtim_reset_trig_t local_tu_reset = tu_channel[tu_number]->phase_shift.reset_trig;
 
-        bool same_freq = (master_freq == local_tu_freq);
-        bool double_freq = (2*master_freq == local_tu_freq);
+        /* Decide on the periods in counts, not on the stored frequencies:
+         * both are rounded, and an up-down unit's frequency is rounded from
+         * twice the master's, so they often differ by a few Hz while the
+         * unit runs at the master's frequency (Core-staging#81). An up-down
+         * unit's switching period is twice its counter period. The tolerance
+         * is the rounding of the counter period, scaled the same way. */
+        timer_hrtim_t *tu = tu_channel[tu_number];
+        uint32_t mult = (tu->pwm_conf.modulation == UpDwn &&
+                         tu->pwm_conf.pwm_mode == VOLTAGE_MODE) ? 2U : 1U;
+        uint32_t master_per = (uint32_t)timerMaster.pwm_conf.period
+                              << timerMaster.pwm_conf.ckpsc;
+        uint32_t tu_per = ((uint32_t)tu->pwm_conf.period * mult)
+                          << tu->pwm_conf.ckpsc;
+        uint32_t tol = mult << tu->pwm_conf.ckpsc;
+
+        /* Same frequency: equal periods; double frequency: the unit's
+         * period is half the master's */
+        bool same_freq = (tu_per + tol >= master_per) &&
+                         (tu_per <= master_per + tol);
+        bool double_freq = (2U * tu_per + 2U * tol >= master_per) &&
+                           (2U * tu_per <= master_per + 2U * tol);
 
         if( same_freq || double_freq ) 
         {
