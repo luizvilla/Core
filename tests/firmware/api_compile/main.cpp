@@ -185,6 +185,7 @@ static void task_calls()
 {
 	g_sink = task.createCritical(critical_task, 100, source_hrtim);
 	task.startCritical(true);
+	g_fsink = task.getCriticalPeriodUs();
 	task.stopCritical();
 #ifdef CONFIG_OWNTECH_TASK_ENABLE_ASYNCHRONOUS_TASKS
 	int8_t background = task.createBackground(background_task);
