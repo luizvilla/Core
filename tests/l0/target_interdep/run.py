@@ -50,9 +50,10 @@ MPER, MREP = HRTIM_BASE + 0x14, HRTIM_BASE + 0x18
 CHANNEL_BUFFER = 32  # CHANNELS_BUFFERS_SIZE: a fetch returns at most this many values
 
 # setFrequency() return codes (ADR 0019, PwmHAL.h)
-RC_OK, RC_BELOW_MIN, RC_TOLERANCE, RC_REPETITION = 0, -1, -2, -3
+RC_OK, RC_BELOW_MIN, RC_TOLERANCE, RC_REPETITION, RC_BUFFER, RC_CURRENT = 0, -1, -2, -3, -4, -5
 RC_NAME = {RC_OK: '0 (done)', RC_BELOW_MIN: '-1 (below the minimum frequency)',
-           RC_TOLERANCE: '-2 (task period beyond the tolerance)', RC_REPETITION: '-3 (more than 256 PWM periods)'}
+           RC_TOLERANCE: '-2 (task period beyond the tolerance)', RC_REPETITION: '-3 (more than 256 PWM periods)',
+           RC_BUFFER: '-4 (a run does not fit the dispatch buffer)', RC_CURRENT: '-5 (a unit in current mode)'}
 
 # One boot each: createCritical(period) at 200 kHz, then setFrequency(f) while the task runs.
 # (case, source, task period us, new PWM frequency Hz, expected setFrequency() code, what the case probes)
@@ -60,11 +61,15 @@ CASES = [('a', HRTIM, 100, 100000, RC_OK, '10 PWM periods, exact'),
          ('b', HRTIM, 100, 300000, RC_OK, '30 periods of 3.33 us, exact in clock ticks (#175)'),
          ('c', HRTIM, 1000, 400000, RC_REPETITION, '400 PWM periods, beyond the 256 of the repetition counter'),
          ('d', TIM6, 100, 100000, RC_OK, 'TIM6 task, PWM twice slower'),
-         ('e', TIM6, 20, 1000000, RC_OK, 'TIM6 task, PWM 5x faster: more conversions per run than the DMA buffer '
-                                         'sized at start (4 runs of 4 conversions)'),
+         ('e', TIM6, 20, 1000000, RC_BUFFER, 'TIM6 task, PWM 5x faster: 20 conversions per run, the DMA buffer '
+                                             'sized at start holds 17'),
          ('f', HRTIM, 100, 50000, RC_BELOW_MIN, 'below the timer minimum frequency (about 83 kHz at CKPSC 0)'),
          ('g', HRTIM, 100, 100100, RC_OK, 'a sweep step: 10.01 periods, nearest 10 = 99.9 us'),
-         ('h', HRTIM, 10, 130000, RC_TOLERANCE, '1.3 periods: nearest 1 = 7.7 us, 23 % off')]
+         ('h', HRTIM, 10, 130000, RC_TOLERANCE, '1.3 periods: nearest 1 = 7.7 us, 23 % off'),
+         ('i', HRTIM, 100, 100000, RC_CURRENT, 'PWMB initialised in current mode (#177)')]
+CURRENT_MODE_CASES = {'i'}  # the firmware puts PWMB in current mode before setFrequency
+TIMA = HRTIM_BASE + 0x80
+PERA, CMP3A = TIMA + 0x14, TIMA + 0x28  # RM0440: timer A period and compare 3 (the ADC trigger)
 # One boot each: setFrequency(f), then createCritical(period, source_hrtim) (#175).
 # (case, PWM frequency Hz, task period us, createCritical accepts, what the case probes)
 CREATE_CASES = [('a', 250000, 100, True, '25 periods of 4 us, exact'),
@@ -113,7 +118,10 @@ def criteria():
         if rc != RC_OK:
             yield (f'L0-IDP-07.{sub}', f'{name} {p} us: a refused setFrequency({fk}) changes nothing',
                    f'MPER {mper_expected(F0)} and MREP as before')
-        elif src == HRTIM:
+        else:
+            yield (f'L0-IDP-11.{sub}', f'{name} {p} us: ADC trigger point after setFrequency({fk})',
+                   'CMP3 / PER of PWMA as before, ±1 count')
+        if rc == RC_OK and src == HRTIM:
             yield (f'L0-IDP-09.{sub}', f'{name}: HRTIM master period after setFrequency({fk})',
                    f'MPER = 32 x 170 MHz / f = {mper_expected(f)} ±1')
         yield (f'L0-IDP-10.{sub}', f'{name} {p} us: task.getCriticalPeriodUs() after setFrequency({fk})',
@@ -232,7 +240,10 @@ def run_case(addr, sub, src, p, f, rc_exp):
     ok0 = near(per0, p, TOL_PERIOD) and (not values_checked(p, F0) or near(vals0, p * F0 / 1e6, TOL_VALUES))
     line('L0-IDP-02', th.judge(ok0), text(per0, vals0, runs0))
     regs0 = th.read_words(MPER, 2) or [None, None]
-    r = request(addr, 2, req_kind=2, req_freq_hz=f)
+    if sub in CURRENT_MODE_CASES:
+        request(addr, 2, req_kind=3)
+    trig0 = th.read_words(PERA, 1), th.read_words(CMP3A, 1)
+    r = request(addr, 3 if sub in CURRENT_MODE_CASES else 2, req_kind=2, req_freq_hz=f)
     if r is None:
         for cid, what, expected in ids.values():
             if not cid.startswith('L0-IDP-02'):
@@ -270,6 +281,19 @@ def run_case(addr, sub, src, p, f, rc_exp):
         ok = mper is not None and [mper, mrep] == list(regs0)
         line('L0-IDP-07', th.judge(ok), f'MPER {regs0[0]} -> {mper}, MREP {regs0[1]} -> {mrep}')
         good &= ok
+    if f'L0-IDP-11.{sub}' in ids:
+        per_a = (th.read_words(PERA, 1) or [None])[0]
+        cmp_a = (th.read_words(CMP3A, 1) or [None])[0]
+        p0 = (trig0[0] or [None])[0]
+        c0 = (trig0[1] or [None])[0]
+        if None in (per_a, cmp_a, p0, c0) or p0 == 0:
+            line('L0-IDP-11', 'FAIL', 'registers unread')
+            good = False
+        else:
+            want = c0 * per_a / p0
+            ok = abs(cmp_a - want) <= 1
+            line('L0-IDP-11', th.judge(ok), f'PER {p0} -> {per_a}, CMP3 {c0} -> {cmp_a} (same place: {want:.1f})')
+            good &= ok
     if f'L0-IDP-09.{sub}' in ids:
         ok = mper is not None and abs(mper - mper_expected(f)) <= 1
         line('L0-IDP-09', th.judge(ok), f'MPER {mper}')

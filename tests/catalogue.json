@@ -4000,7 +4000,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-02",
    "title": "Before setFrequency, the critical task runs at its period and gets every conversion",
-   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "criterion": "period ±1 % of createCritical's; values per run = period x 200 kHz ±5 % where one run fits a 32-value channel buffer (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz; .i HRTIM 100 us -> 100 kHz with PWMB in current mode)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -4014,7 +4014,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-03",
    "title": "setFrequency keeps a running critical task's period within half a PWM period, or refuses and keeps it",
-   "criterion": "accepted (.a .b .d .e .g): period after setFrequency within half a new PWM period of createCritical's, +1 % measurement; refused (.c .f .h): period unchanged ±1 % (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "criterion": "accepted (.a .b .d .g): period after setFrequency within half a new PWM period of createCritical's, +1 % measurement; refused (.c .e .f .h .i): period unchanged ±1 % (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz; .i HRTIM 100 us -> 100 kHz with PWMB in current mode)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -4028,18 +4028,10 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-04",
    "title": "After setFrequency, every conversion still reaches the critical task",
-   "criterion": "values per run = measured period x the PWM frequency the master period gives ±5 % (judged where one run fits a 32-value channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "criterion": "values per run = measured period x the PWM frequency the master period gives ±5 % (judged where one run fits a 32-value channel buffer) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz; .i HRTIM 100 us -> 100 kHz with PWMB in current mode)",
    "tier": "per-PR",
    "target_tier": "per-PR",
-   "depth": "effect",
-   "known_failure": {
-    "issue": "#180",
-    "url": "https://github.com/owntech-foundation/Core-staging/issues/180",
-    "criteria": [
-     "L0-IDP-04.e"
-    ],
-    "note": "The DMA buffer is sized once at startCritical for 4 runs of the repetition count then; a PWM frequency more than 4x higher puts more conversions per run than the buffer holds, and conversions are lost silently. ADR 0019 refuses such a change (#180, second part)"
-   }
+   "depth": "effect"
   },
   {
    "tab": "task_data",
@@ -4050,7 +4042,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-05",
    "title": "HRTIM master period and repetition after setFrequency",
-   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "criterion": "MPER and MREP recorded (INFO) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz; .i HRTIM 100 us -> 100 kHz with PWMB in current mode)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -4064,7 +4056,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-06",
    "title": "setFrequency returns 0 when done and a code for each reason it refuses",
-   "criterion": "0 for .a .b .d .e .g; -1 below the minimum frequency (.f); -2 task period beyond the 5 % tolerance (.h); -3 more than 256 PWM periods with source_hrtim (.c) (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
+   "criterion": "0 for .a .b .d .g; -1 below the minimum frequency (.f); -2 task period beyond the 5 % tolerance (.h); -3 more than 256 PWM periods with source_hrtim (.c); -4 one run's conversions do not fit the dispatch buffer sized at startCritical (.e); -5 a unit in current mode (.i, #177) (ADR 0019) (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect",
@@ -4081,7 +4073,7 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-07",
    "title": "A refused setFrequency changes nothing",
-   "criterion": "MPER and MREP equal to their values before the call (.c .f .h) (ADR 0019)",
+   "criterion": "MPER and MREP equal to their values before the call (.c .e .f .h .i) (ADR 0019)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect"
@@ -4126,13 +4118,27 @@
    "harness": "tests/run_all.sh --l0 --target",
    "id": "L0-IDP-10",
    "title": "task.getCriticalPeriodUs() gives the real period of the critical task",
-   "criterion": "getter = measured period ±1 % after each setFrequency (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz) (ADR 0019)",
+   "criterion": "getter = measured period ±1 % after each setFrequency (.a HRTIM 100 us -> 100 kHz; .b HRTIM 100 us -> 300 kHz; .c HRTIM 1000 us -> 400 kHz; .d TIM6 100 us -> 100 kHz; .e TIM6 20 us -> 1 MHz; .f HRTIM 100 us -> 50 kHz; .g HRTIM 100 us -> 100.1 kHz; .h HRTIM 10 us -> 130 kHz; .i HRTIM 100 us -> 100 kHz with PWMB in current mode) (ADR 0019)",
    "tier": "per-PR",
    "target_tier": "per-PR",
    "depth": "effect",
    "covers": [
     "task.getCriticalPeriodUs"
    ]
+  },
+  {
+   "tab": "task_data",
+   "level": "L0",
+   "conditions": "SPOC bench, bare CUT flashed with env IDP (tests/firmware/interdep: HRTIM 200 kHz, PWMA running, ADC2 converting pin 35 once per PWM period; critical task with startCritical(true) fetching pin 35 each run); runs, values and uptime, the setFrequency() return code, task.getCriticalPeriodUs() and HRTIM MPER/MREP read over SWD; one boot per case",
+   "source": "`tests/l0/target_interdep/run.py`, `tests/firmware/interdep/main.cpp`",
+   "status": "implemented",
+   "harness": "tests/run_all.sh --l0 --target",
+   "id": "L0-IDP-11",
+   "title": "setFrequency keeps the ADC trigger point at its place in the period",
+   "criterion": "PWMA CMP3 after the change = CMP3 before x new PER / old PER, ±1 count (.a .b .d .g) (ADR 0019)",
+   "tier": "per-PR",
+   "target_tier": "per-PR",
+   "depth": "effect"
   },
   {
    "id": "L0-ALC-00",

@@ -267,6 +267,24 @@ static void task_refusal_message(const char *call, int8_t rc, uint32_t n, uint32
 	}
 }
 
+/* In data_dispatch.cpp (spin API, not public). */
+bool data_dispatch_fits(uint32_t conversions);
+
+/* One task period's conversions must fit the dispatch buffer sized at
+ * startCritical(), with room for two (ADR 0019). */
+static int8_t dispatch_check(uint32_t conversions)
+{
+	if ( (do_data_dispatch == false) || data_dispatch_fits(conversions) )
+		return HRTIM_FREQUENCY_OK;
+	if (!k_is_in_isr())
+	{
+		printk("setFrequency: %u conversions per task period would not fit the data "
+		       "buffer sized at startCritical(); start the critical task at the highest "
+		       "frequency you will use\n", (unsigned)conversions);
+	}
+	return HRTIM_FREQUENCY_DISPATCH_BUFFER;
+}
+
 /* Called by hrtim_change_frequency() while a critical task is defined on
  * source_hrtim: the task keeps its period, or the change is refused (ADR 0019). */
 static int8_t task_frequency_check(uint32_t new_master_period, uint32_t *repetition)
@@ -278,9 +296,25 @@ static int8_t task_frequency_check(uint32_t new_master_period, uint32_t *repetit
 		task_refusal_message("setFrequency", rc, n, real_ns);
 		return rc;
 	}
+	rc = dispatch_check(n);
+	if (rc != HRTIM_FREQUENCY_OK)
+		return rc;
 	*repetition = n;
 	task_period_ns = real_ns;
 	return HRTIM_FREQUENCY_OK;
+}
+
+/* Same with source_tim6: the period does not move, only the conversions per
+ * run (one more or less when the period is not a whole number of PWM periods). */
+static int8_t task_frequency_check_tim6(uint32_t new_master_period, uint32_t *repetition)
+{
+	*repetition = 0U;
+	if (new_master_period == 0U)
+		return HRTIM_FREQUENCY_OK;
+	uint64_t clock = hrtim_master_clock_hz();
+	uint64_t task_counts = (uint64_t)task_period * clock / 1000000U;
+	uint32_t n = (uint32_t)((task_counts + new_master_period / 2U) / new_master_period);
+	return dispatch_check(n);
 }
 
 /* PWM periods in one task period, to the nearest (TIM6 dispatch). */
@@ -329,8 +363,8 @@ int8_t scheduling_define_uninterruptible_synchronous_task(
 		task_period = task_period_us;
 		task_period_ns = task_period_us * 1000U;
 		user_periodic_task = periodic_task;
-		/* TIM6 keeps its own period: a PWM change does not move it. */
-		hrtim_frequency_hook_set(NULL);
+		/* TIM6 keeps its own period: a PWM change only checks the dispatch buffer. */
+		hrtim_frequency_hook_set(task_frequency_check_tim6);
 
 		/* Everything OK, go on with timer configuration */
 		struct timer_config_t timer_cfg = {0};

@@ -1848,6 +1848,22 @@ int8_t hrtim_change_frequency(uint32_t new_frequency)
         return HRTIM_FREQUENCY_BELOW_MIN;
     }
 
+    /* Current mode keeps its sawtooth, slope compensation and CMP1 at the
+     * old period: refused until Core-staging#177. */
+    for (uint8_t channel = PWMA; channel <= PWMF; channel++)
+    {
+        if ( (tu_channel[channel]->pwm_conf.unit_on == UNIT_ON) &&
+             (tu_channel[channel]->pwm_conf.pwm_mode == CURRENT_MODE) )
+        {
+            if (!k_is_in_isr())
+            {
+                printk("setFrequency(%u Hz): refused in current mode (Core-staging#177)\n",
+                       (unsigned)new_frequency);
+            }
+            return HRTIM_FREQUENCY_CURRENT_MODE;
+        }
+    }
+
     uint32_t new_master_period = hrtim_master_period_for_frequency(new_frequency);
 
     /* The critical task's check comes before any write: a refused change
@@ -1927,6 +1943,25 @@ int8_t hrtim_change_frequency(uint32_t new_frequency)
                 new_duty = duty_cycle_ratio*new_tu_period;
 
                 LL_HRTIM_TIM_SetPeriod(HRTIM1,timing_unit,new_tu_period);
+
+                /* The ADC trigger point (CMP3) keeps its place in the
+                 * period, within the compare limits (ADR 0019). */
+                uint32_t old_trigger = HRTIM1->sTimerxRegs[channel].CMP3xR;
+                if ( (old_trigger != 0U) && (old_period != 0U) )
+                {
+                    uint32_t new_trigger = (uint32_t)(((uint64_t)old_trigger * new_tu_period
+                                                       + old_period / 2U) / old_period);
+                    uint32_t low = tu_channel[channel]->pwm_conf.duty_min;
+                    if (new_trigger < low)
+                    {
+                        new_trigger = low;
+                    }
+                    if (new_trigger >= new_tu_period)
+                    {
+                        new_trigger = new_tu_period - 1U;
+                    }
+                    HRTIM1->sTimerxRegs[channel].CMP3xR = new_trigger;
+                }
 
                 phase_shift_ratio = (float32_t)old_shift/(float32_t)old_period;
                 new_shift = phase_shift_ratio*new_tu_period;
