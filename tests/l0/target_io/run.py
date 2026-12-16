@@ -673,6 +673,7 @@ def p7_uart(b, sc):
 
 
 GPIOC_MODER, GPIOD_PUPDR = GPIO_BASE['C'] + 0x00, GPIO_BASE['D'] + 0x0C
+GPIOC_PUPDR = GPIO_BASE['C'] + 0x0C
 
 
 def field2(addr, pin, value):
@@ -718,16 +719,18 @@ def loop_gpio(b, mux):
 
 
 def loop_uart(b, mux):
-    """The bootloader leaves PC5 on USART1's alternate function (PC4/PC5), and PC5 floats: while it is high, USART1 RX hears
-    nothing on PB7 (measured with PC5 pulled each way). .a judges usart1ReadChar with PC5 released over SWD; .b records
-    the result as Core leaves the pins, with PC5's level."""
+    """The bootloader (v1.1.0, built for a board with USART1 on PC4/PC5) leaves PC4/PC5 on USART1's alternate function
+    and USART1 on; PC5 floats, and while it is high USART1 RX hears nothing on PB7 (Core-staging#79). Core releases
+    PC4/PC5 and resets USART1 at boot. .a judges usart1ReadChar as Core leaves the pins; .b pulls PC5 up over SWD
+    before usart1Init(), the case that masked PB7, and is judged too."""
     good = True
-    for sub, release in (('b', False), ('a', True)):
+    for sub, pull_up in (('a', False), ('b', True)):
         loop_route(b, mux, {'ch1': 'PB6', 'ch2': 'PB7'})
+        if pull_up:
+            field2(GPIOC_PUPDR, 5, 1)  # pull-up
         b.step('UART_INIT')
-        if release:
-            field2(GPIOC_MODER, 5, 3)  # analog
-        pc5 = th.read_words(GPIO_BASE['C'] + 0x10, 1)[0] >> 5 & 1
+        moder = th.read_words(GPIOC_MODER, 1)[0]
+        pc4_mode, pc5_mode = moder >> 8 & 3, moder >> 10 & 3
         got = []
         for ch in ('A', 'z'):
             b.step('UART_WRITE', ord(ch), 1)
@@ -737,15 +740,14 @@ def loop_uart(b, mux):
         rep, r = b.step('UART_READ')
         got.append(rep['ret0'])
         txt = ', '.join(repr(chr(c)) if 32 <= c < 127 else f'{c:#04x}' for c in got)
-        ok = got == [ord('A'), ord('z'), ord('x')]
-        good &= line(f'L0-IOM-21.{sub}', ok if release else 'INFO',
+        mode = {0: 'input', 1: 'output', 2: 'AF', 3: 'analog'}
+        good &= line(f'L0-IOM-21.{sub}', got == [ord('A'), ord('z'), ord('x')],
                      "usart1WriteChar('A') / ('z') looped PB6 -> PB7 through the MUX: usart1ReadChar returns each, then 'x'"
-                     + ('; PC5 released over SWD' if release else '; as Core leaves the pins (bootloader: PC5 on USART1 RX, floating)'),
-                     "'A', 'z', 'x'" if release else 'recorded', txt if release else f'{txt}; PC5 reads {pc5}')
+                     + ('; PC5 pulled up over SWD before usart1Init()' if pull_up else '; pins as Core leaves them'),
+                     "'A', 'z', 'x'", f'{txt}; PC4 {mode[pc4_mode]}, PC5 {mode[pc5_mode]}')
     # Last: before Core-staging#77 the second unread character stopped the firmware (the next loopback resets it).
     loop_route(b, mux, {'ch1': 'PB6', 'ch2': 'PB7'})
     b.step('UART_INIT')
-    field2(GPIOC_MODER, 5, 3)
     try:
         for ch in ('A', 'z', 'B'):
             b.step('UART_WRITE', ord(ch), 1)
@@ -755,7 +757,7 @@ def loop_uart(b, mux):
     except TimeoutError as e:
         got, txt = None, f'the firmware stopped: {e}'
     good &= line('L0-IOM-21.c', got == [ord('B'), ord('x')],
-                 "'A', 'z', 'B' received without reading, then usart1ReadChar twice; PC5 released over SWD",
+                 "'A', 'z', 'B' received without reading, then usart1ReadChar twice",
                  "'B' (the newest, UartHAL.h), then 'x'", txt)
     return good
 
