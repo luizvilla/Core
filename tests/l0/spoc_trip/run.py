@@ -332,8 +332,12 @@ class Bench:
         return self.group('SafetyTest')
 
     def core_safety(self):
-        """Core's own Safety group, in every firmware with ThingSet (Core-staging#173)."""
-        return self.group('Safety')
+        """Core's own Safety group, in every firmware with ThingSet (Core-staging#173); {} when the firmware has
+        none (Core before #173), so L0-TRP-08 fails instead of stopping the module."""
+        try:
+            return self.group('Safety')
+        except ValueError:
+            return {}
 
     def core_clear(self):
         """!Safety/xClearFault: (clearFault()'s return code or None, Core's group after it)."""
