@@ -5658,6 +5658,90 @@
    "criterion": "armed, injected conversions (SMPR kept) of the V_HIGH pin (through the SPOC mux) and of the DAC pin PA6 (no mux) at 100-1000 mV, PWM outputs on then off: counts - DAC code; with the legs as shield.power sets them (up-down, trigger 0.06 x period), then as found until 2026-11-20 (.found: left-aligned, master period); information",
    "tier": "nightly",
    "target_tier": "nightly"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-01",
+   "title": "The load window gives worst, mean and longest gap since the last read, and counts lost periods",
+   "criterion": "Snapshot values from known runs; new window after each read; lost periods cumulative; counter wrap"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-02",
+   "title": "Timing probes give each section its own time, inner sections subtracted",
+   "criterion": "Known cycles per section over 3 periods; nested same-section probe opens nothing; sections plus unprobed time equal the run; nothing outside a run"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-03",
+   "title": "A second state keeps its own sums and lost periods; the first state is kept",
+   "criterion": "Gap of 2.5 periods counts 2 lost; first state unchanged"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-04",
+   "title": "The timing report is layout 1 JSON, and its 200-character chunks give it back",
+   "criterion": "Expected keys and values; chunks from any offset match; empty chunk past the end; length matches"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-05",
+   "title": "Cycles are written as microseconds with three decimals, rounded, without overflow",
+   "criterion": "170 cycles = 1.000 at 170 MHz; means over 4e9 periods; no period gives 0.000"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-06",
+   "title": "The timing report parses as JSON",
+   "criterion": "json.load succeeds; layout 1; every section has name, group, mean_us, worst_us, count"
+  },
+  {
+   "tab": "timing",
+   "level": "L0",
+   "conditions": "Host only: the owntech_timing module's pure C files built with cc and run on the computer, no hardware",
+   "source": "`tests/l0/timing_report/test_timing_report.cpp`, `tests/l0/timing_report/run.sh`, `zephyr/modules/owntech_timing/`",
+   "status": "implemented",
+   "status_note": "Implemented 2026-12-17 (OwnStudio slice 5, T1)",
+   "harness": "tests/run_all.sh --l0",
+   "id": "L0-TLG-07",
+   "title": "OWN_TIMING compiles to nothing outside the TIMING image",
+   "criterion": "No owntech_timing symbol in C++ or C objects built without CONFIG_OWNTECH_TIMING_IMAGE; the C form calls enter and cleanup in it"
   }
  ]
 }

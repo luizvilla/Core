@@ -1,0 +1,47 @@
+config OWNTECH_LOAD
+	bool "Measure the critical task's load (always on)"
+	default y
+	depends on OWNTECH_TASK_API
+	help
+		The task API times each run of the critical task with the DWT
+		cycle counter: worst and mean run, longest gap between two runs
+		and lost periods. About 0.1 us per run. OwnStudio's load gauge
+		reads them over ThingSet (group Load).
+
+config OWNTECH_LOAD_THINGSET
+	bool "Publish the load over ThingSet (group Load)"
+	default y
+	depends on OWNTECH_LOAD && THINGSET
+	help
+		Group "Load" (id 0x8100): rMaxTick_us and rMaxGap_us since the
+		last read of the group, rMeanTick_us over the same window,
+		rLostPeriods since the critical task started.
+
+config OWNTECH_TIMING_IMAGE
+	bool "TIMING image: timing probes compiled in, PWM pins held low"
+	default n
+	depends on OWNTECH_LOAD
+	# The report is JSON text served in string chunks: ThingSet's text
+	# mode must escape its quotes.
+	imply THINGSET_JSON_STRING_ESCAPING
+	help
+		Set by the PlatformIO env TIMING only (timing_image.conf). Compiles
+		the timing probes in the task API, the data path and the PWM
+		writes, and OWN_TIMING("name") in the application; publishes the
+		report over ThingSet (group Timing). The HRTIM timers and duty
+		writes run, but every HRTIM output pin is a GPIO output held low.
+		Never for a converter in use.
+
+if OWNTECH_TIMING_IMAGE
+
+config OWNTECH_TIMING_MAX_SECTIONS
+	int "Sections in a timing report (5 built in, the rest OWN_TIMING)"
+	default 16
+	range 6 32
+
+config OWNTECH_TIMING_MAX_STATES
+	int "States one timing report can hold"
+	default 6
+	range 1 16
+
+endif

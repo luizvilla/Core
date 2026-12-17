@@ -870,11 +870,32 @@ void hrtim_tu_gpio_init(hrtim_tu_number_t tu_number)
     /* GPIO initialization */
     LL_AHB2_GRP1_EnableClock(tu_channel[tu_number]->gpio_conf.tu_gpio_CLK);
 
+#ifdef CONFIG_OWNTECH_TIMING_IMAGE
+    /* TIMING image (ADR 0034 of OwnStudio): the pins never reach the
+     * HRTIM. Both are GPIO outputs driven low, set here, where every
+     * output of a timing unit gets its pin: the timers, the duty writes
+     * and the output enables (OENR) run as in the user's firmware, so the
+     * Safety API sees the same states, but no edge leaves the Spin,
+     * whatever the application starts. */
+    {
+        LL_GPIO_InitTypeDef high = tu_channel[tu_number]->gpio_conf.switch_H;
+        LL_GPIO_InitTypeDef low = tu_channel[tu_number]->gpio_conf.switch_L;
+
+        high.Mode = LL_GPIO_MODE_OUTPUT;
+        high.Alternate = LL_GPIO_AF_0;
+        low.Mode = LL_GPIO_MODE_OUTPUT;
+        low.Alternate = LL_GPIO_AF_0;
+        LL_GPIO_ResetOutputPin(tu_channel[tu_number]->gpio_conf.unit, high.Pin | low.Pin);
+        LL_GPIO_Init(tu_channel[tu_number]->gpio_conf.unit, &high);
+        LL_GPIO_Init(tu_channel[tu_number]->gpio_conf.unit, &low);
+    }
+#else
     LL_GPIO_Init(tu_channel[tu_number]->gpio_conf.unit,
                  &(tu_channel[tu_number]->gpio_conf.switch_H));
 
     LL_GPIO_Init(tu_channel[tu_number]->gpio_conf.unit,
                  &(tu_channel[tu_number]->gpio_conf.switch_L));
+#endif
 
     /* At start-up, it is mandatory to initialize first the prescaler
      * bitfields before writing the compare and period registers. */

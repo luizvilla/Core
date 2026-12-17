@@ -28,6 +28,11 @@
 #include "power_init.h"
 #include "Power.h"
 #include "SpinAPI.h"
+#ifdef CONFIG_OWNTECH_LOAD
+#include "owntech_timing.h"
+#else
+#define OWNTECH_TIMING_PROBE(section) ((void)0)
+#endif
 
 
 hrtim_tu_number_t PowerAPI::spinNumberToTu(uint16_t spin_number)
@@ -205,6 +210,7 @@ void PowerAPI::initMode(leg_t leg,
 
 void PowerAPI::setDutyCycle(leg_t leg, float32_t duty_value)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     int8_t startIndex = 0;
     int8_t endIndex = 0;
 
@@ -230,6 +236,7 @@ void PowerAPI::setDutyCycle(leg_t leg, float32_t duty_value)
 
 void PowerAPI::setDutyCycleRaw(leg_t leg, uint16_t duty_value)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     hrtim_tu_number_t leg_tu;
     uint16_t duty_cycle_max_raw;
     uint16_t duty_cycle_min_raw;
@@ -275,6 +282,7 @@ void PowerAPI::setDutyCycleRaw(leg_t leg, uint16_t duty_value)
 
 void PowerAPI::start(leg_t leg)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     int8_t startIndex = 0;
     int8_t endIndex = 0;
 
@@ -317,6 +325,7 @@ void PowerAPI::start(leg_t leg)
 
 void PowerAPI::stop(leg_t leg)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     int8_t startIndex = 0;
     int8_t endIndex = 0;
 
@@ -510,6 +519,7 @@ void PowerAPI::setSlopeCompensation(leg_t leg,
 
 void PowerAPI::setTriggerValue(leg_t leg, float32_t trigger_value)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     int8_t startIndex = 0;
     int8_t endIndex = 0;
 
@@ -547,6 +557,7 @@ void PowerAPI::setTriggerValue(leg_t leg, float32_t trigger_value)
 
 void PowerAPI::setPhaseShift(leg_t leg, int16_t phase_shift)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     int8_t startIndex = 0;
     int8_t endIndex = 0;
 

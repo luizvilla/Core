@@ -30,6 +30,11 @@
 #include "PwmHAL.h"
 /* PWM management layer by inverter leg interface */
 #include "hrtim.h"
+#ifdef CONFIG_OWNTECH_LOAD
+#include "owntech_timing.h"
+#else
+#define OWNTECH_TIMING_PROBE(section) ((void)0)
+#endif
 
 void PwmHAL::initUnit(hrtim_tu_number_t pwmX)
 {
@@ -38,17 +43,20 @@ void PwmHAL::initUnit(hrtim_tu_number_t pwmX)
 
 void PwmHAL::startDualOutput(hrtim_tu_number_t pwmX)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	hrtim_out_en(pwmX);
 }
 
 void PwmHAL::stopDualOutput(hrtim_tu_number_t pwmX)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	hrtim_out_dis(pwmX);
 }
 
 void PwmHAL::startSingleOutput(hrtim_tu_number_t tu,
 							   hrtim_output_number_t output)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	if (output == TIMING_OUTPUT1)
 	{
 		switch (tu)
@@ -106,6 +114,7 @@ void PwmHAL::startSingleOutput(hrtim_tu_number_t tu,
 void PwmHAL::stopSingleOutput(hrtim_tu_number_t tu,
 							  hrtim_output_number_t output)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	if (output == TIMING_OUTPUT1)
 	{
 		switch (tu)
@@ -212,6 +221,7 @@ void PwmHAL::setDeadTime(hrtim_tu_number_t pwmX,
 
 void PwmHAL::setDutyCycle(hrtim_tu_number_t pwmX, float32_t duty_cycle)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	uint16_t period = tu_channel[pwmX]->pwm_conf.period;
 	uint16_t value = duty_cycle * period;
 
@@ -221,6 +231,7 @@ void PwmHAL::setDutyCycle(hrtim_tu_number_t pwmX, float32_t duty_cycle)
 
 void PwmHAL::setDutyCycleRaw(hrtim_tu_number_t pwmX, uint16_t duty_cycle)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
     /* The shared driver owns hardware limits and endpoint transitions. */
     hrtim_duty_cycle_set(pwmX, duty_cycle);
 }
@@ -229,6 +240,7 @@ void PwmHAL::setDutyCycleRaw(hrtim_tu_number_t pwmX, uint16_t duty_cycle)
 
 void PwmHAL::setPhaseShift(hrtim_tu_number_t pwmX, int16_t shift)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_PWM);
 	/* modulo */
 	int16_t phase_shift_degree = shift % 360;
 	if (phase_shift_degree < 0)

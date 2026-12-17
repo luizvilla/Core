@@ -86,6 +86,12 @@ CONFLIB(EXTRA_LIB_CONF_FILE ${PARENT_DIR}/owntech/lib/${BUILD_ENV_NAME} conf)
 # Add app.conf path to zephyr variables
 list(APPEND EXTRA_CONF_FILE ${EXTRA_LIB_CONF_FILE})
 
+# TIMING image (env TIMING in owntech/pio_extra.ini): the timing probes and
+# the PWM pin inhibit, after the application's and libraries' settings.
+if(OWNTECH_TIMING_IMAGE)
+  list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/modules/owntech_timing/timing_image.conf)
+endif()
+
 # Looking for app.overlay file
 FILELIST(EXTRA_OVERLAY_APP_FILE ${OWNTECH_APP_PATH} overlay)
 # Add app.overlay path to zephyr variables

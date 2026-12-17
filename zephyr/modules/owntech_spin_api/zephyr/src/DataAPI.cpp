@@ -38,6 +38,11 @@
 
 /* Current module private functions */
 #include "./data/data_dispatch.h"
+#ifdef CONFIG_OWNTECH_LOAD
+#include "owntech_timing.h"
+#else
+#define OWNTECH_TIMING_PROBE(section) ((void)0)
+#endif
 
 /**
  *  Static class members
@@ -243,6 +248,7 @@ void DataAPI::triggerAcquisition(adc_t adc_num)
 uint16_t* DataAPI::getRawValues(uint8_t pin_num,
 								uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	adc_t adc_num = DataAPI::getCurrentAdcForPin(pin_num);
 	if (adc_num == UNKNOWN_ADC)
 	{
@@ -265,6 +271,7 @@ uint16_t* DataAPI::getRawValues(uint8_t pin_num,
 float32_t* DataAPI::getValues(uint8_t pin_number,
 							  uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	adc_t adc_number = DataAPI::getCurrentAdcForPin(pin_number);
 	if (adc_number == UNKNOWN_ADC)
 	{
@@ -286,6 +293,7 @@ float32_t* DataAPI::getValues(uint8_t pin_number,
 
 float32_t DataAPI::peekLatestValue(uint8_t pin_num)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	adc_t adc_num = DataAPI::getCurrentAdcForPin(pin_num);
 	if (adc_num == UNKNOWN_ADC)
 	{
@@ -303,6 +311,7 @@ float32_t DataAPI::peekLatestValue(uint8_t pin_num)
 
 float32_t DataAPI::getLatestValue(uint8_t pin_num, uint8_t* dataValid)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	adc_t adc_num = DataAPI::getCurrentAdcForPin(pin_num);
 	if (adc_num == UNKNOWN_ADC)
 	{
@@ -597,6 +606,7 @@ uint16_t* DataAPI::getChannelRawValues(adc_t adc_num,
 									   uint8_t channel_num,
 									   uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	if (DataAPI::is_started == false)
 	{
 		number_of_values_acquired = 0;
@@ -619,6 +629,7 @@ float32_t* DataAPI::getChannelValues(adc_t adc_number,
 									 uint8_t channel_num,
 									 uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	/* Check that API is started */
 	if (DataAPI::is_started == false)
 	{
@@ -664,6 +675,7 @@ float32_t* DataAPI::getChannelValues(adc_t adc_number,
 
 float32_t DataAPI::peekChannel(adc_t adc_num, uint8_t channel_num)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	if (DataAPI::is_started == false)
 	{
 		return NO_VALUE;
@@ -689,6 +701,7 @@ float32_t DataAPI::getChannelLatest(adc_t adc_num,
 									uint8_t channel_num,
 									uint8_t* dataValid)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	if (DataAPI::is_started == false)
 	{
 		if (dataValid != nullptr)

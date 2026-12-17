@@ -38,6 +38,15 @@
 #include "hrtim.h"
 #include "SpinAPI.h"
 
+#ifdef CONFIG_OWNTECH_LOAD
+/* Load of the critical task, always measured; probes in the TIMING image only */
+#include "owntech_load.h"
+#include "owntech_timing.h"
+#include "owntech_timing_internal.h"
+#else
+#define OWNTECH_TIMING_PROBE(section) ((void)0)
+#endif
+
 #ifdef CONFIG_OWNTECH_SAFETY_API
 #include "safety_internal.h"
 #include "SafetyAPI.h"
@@ -154,16 +163,27 @@ static void tb_record(const uint32_t *tb)
 #define TB_MARK(i) ((void)0)
 #endif
 
+/* One run of the critical task. Load gauge (ADR 0034 of OwnStudio): the
+ * run is timed from its first to its last cycle; in the TIMING image each
+ * part is also a timing section (owntech_timing.h): safety check, ADC
+ * dispatch, the critical task. */
 void user_task_proxy()
 {
+#ifdef CONFIG_OWNTECH_LOAD
+	uint32_t load_start = OWNTECH_CYCLES();
+#ifdef CONFIG_OWNTECH_TIMING_IMAGE
+	owntech_timing_run_begin(load_start);
+#endif
+#endif
 #ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
 	uint32_t tb[SAFETY_TB_COUNT + 1];
 #endif
 	TB_MARK(0);
 #ifdef CONFIG_OWNTECH_SAFETY_API
-
-	if (safety_task() != 0) safety_alert = true;
-
+	{
+		OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SAFETY);
+		if (safety_task() != 0) safety_alert = true;
+	}
 #endif
 	TB_MARK(1);
 
@@ -171,11 +191,15 @@ void user_task_proxy()
 	{
 		if (do_data_dispatch == true && !TEST_NO_DISPATCH)
 		{
+			OWNTECH_TIMING_PROBE(OWNTECH_TIMING_DISPATCH);
 			spin.data.doFullDispatch();
 		}
 		TB_MARK(2);
 
-		user_periodic_task();
+		{
+			OWNTECH_TIMING_PROBE(OWNTECH_TIMING_TASK);
+			user_periodic_task();
+		}
 	}
 	else
 	{
@@ -184,6 +208,8 @@ void user_task_proxy()
 	TB_MARK(3);
 
 #ifdef CONFIG_OWNTECH_SAFETY_SUPERVISION
+	{
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SAFETY);
 	/* Program-flow checkpoints (ADR 0009, #21): the application's task
 	 * returned, the thresholds were read back, the sensors are plausible;
 	 * only then is the watchdog fed. */
@@ -195,8 +221,39 @@ void user_task_proxy()
 	TB_MARK(5);
 	safety_supervision_feed();
 	TB_MARK(6);
+	}
 #ifdef CONFIG_OWNTECH_SAFETY_TIMING_PROBES
 	tb_record(tb);
+#endif
+#endif
+#ifdef CONFIG_OWNTECH_LOAD
+	uint32_t load_end = OWNTECH_CYCLES();
+	owntech_load_tick(load_start, load_end);
+#ifdef CONFIG_OWNTECH_TIMING_IMAGE
+	owntech_timing_run_end(load_start, load_end);
+#endif
+#endif
+}
+
+#ifdef CONFIG_OWNTECH_TIMING_IMAGE
+uint8_t owntech_timing_task_running(void)
+{
+	return uninterruptibleTaskStatus == task_status_t::running;
+}
+
+uint32_t owntech_timing_task_period_ns(void)
+{
+	return task_period_ns;
+}
+#endif
+
+/* The critical task starts: a new load measurement (its first run has no gap). */
+static void load_task_started()
+{
+#ifdef CONFIG_OWNTECH_LOAD
+	owntech_load_task_started(task_period_ns);
+#ifdef CONFIG_OWNTECH_TIMING_IMAGE
+	owntech_timing_task_started(task_period_ns);
 #endif
 #endif
 }
@@ -496,6 +553,7 @@ void scheduling_start_uninterruptible_synchronous_task(
 		if (device_is_ready(timer6) == false)
 			return;
 
+		load_task_started();
 		timer_start(timer6);
 
 		uninterruptibleTaskStatus = task_status_t::running;
@@ -508,6 +566,7 @@ void scheduling_start_uninterruptible_synchronous_task(
 		if (user_periodic_task == NULL)
 			return;
 
+		load_task_started();
 		hrtim_PeriodicEvent_en(MSTR);
 
 		uninterruptibleTaskStatus = task_status_t::running;

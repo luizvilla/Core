@@ -36,6 +36,11 @@
 
 /* Other modules public API */
 #include "SpinAPI.h"
+#ifdef CONFIG_OWNTECH_LOAD
+#include "owntech_timing.h"
+#else
+#define OWNTECH_TIMING_PROBE(section) ((void)0)
+#endif
 
 /**
  *  Device-tree related macros
@@ -204,6 +209,7 @@ int8_t SensorsAPI::enableSensor(sensor_t sensor_name, adc_t adc_num)
 uint16_t* SensorsAPI::getRawValues(sensor_t sensor_name,
 								   uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
 
 	return DataAPI::getChannelRawValues(sensor_info.adc_num,
@@ -214,6 +220,7 @@ uint16_t* SensorsAPI::getRawValues(sensor_t sensor_name,
 float32_t* SensorsAPI::getValues(sensor_t sensor_name,
 								 uint32_t& number_of_values_acquired)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
 
 	return DataAPI::getChannelValues(sensor_info.adc_num,
@@ -223,6 +230,7 @@ float32_t* SensorsAPI::getValues(sensor_t sensor_name,
 
 float32_t SensorsAPI::peekLatestValue(sensor_t sensor_name)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
 
 	return DataAPI::peekChannel(sensor_info.adc_num,
@@ -231,6 +239,7 @@ float32_t SensorsAPI::peekLatestValue(sensor_t sensor_name)
 
 float32_t SensorsAPI::getLatestValue(sensor_t sensor_name, uint8_t* dataValid)
 {
+	OWNTECH_TIMING_PROBE(OWNTECH_TIMING_SENSORS);
 	sensor_info_t sensor_info = getEnabledSensorInfo(sensor_name);
 
 	return DataAPI::getChannelLatest(sensor_info.adc_num,

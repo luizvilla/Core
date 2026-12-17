@@ -32,6 +32,11 @@
 /* Zephyr */
 #include <zephyr/kernel.h>
 
+#ifdef CONFIG_OWNTECH_LOAD
+/* OWN_TIMING("name"): a timing section, compiled in the TIMING image only */
+#include "owntech_timing.h"
+#endif
+
 /**
  *  Public types
  */
