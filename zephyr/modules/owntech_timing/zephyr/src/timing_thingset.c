@@ -91,10 +91,15 @@ static void refresh(void)
 	report_length = ot_report_render(&in, report_offset, report_chunk, sizeof(report_chunk));
 }
 
+/* ThingSet copies a written string without clearing the rest of the buffer: "RUN" written over "IDLE" read
+ * "RUNE". The name is cleared before each write to the group; OwnStudio names a state in the same write as
+ * wPeriods, and the name is copied into the state at xMeasure, so a later write (wReportOffset) loses nothing. */
 static void timing_group_cb(enum thingset_callback_reason reason)
 {
 	if (reason == THINGSET_CALLBACK_PRE_READ) {
 		refresh();
+	} else if (reason == THINGSET_CALLBACK_PRE_WRITE) {
+		memset(state_name, 0, sizeof(state_name));
 	}
 }
 
